@@ -19,6 +19,7 @@ const FILES := {
 	"blaster": false, "growl": false, "hit": false, "impact": false,
 	"swipe": false, "reload": false,
 	"engine_loop": true, "amb_wind": true, "amb_ocean": true,
+	"amb_birds": true, "amb_fire": true, "lift": false,
 	"music_a": true, "music_b": true,
 }
 
@@ -26,7 +27,7 @@ const FILES := {
 const ALIASES := {
 	"ui": "ui_confirm", "laser": "blaster", "mine": "mine_break",
 	"pickup": "pickup_clink", "creature": "growl", "ship": "engine_loop",
-	"land": "land_thump", "lift": "engine_loop", "death": "death_fall",
+	"land": "land_thump", "death": "death_fall",
 	"footstep": "step_gravel",
 }
 
@@ -168,12 +169,12 @@ func set_biome_ambience(biome: String) -> void:
 	match biome:
 		"oceanic":
 			key = "amb_ocean"
+		"verdant":
+			key = "amb_birds"
+		"volcanic":
+			key = "amb_fire"
 		"frozen":
 			pitch = 1.26
-		"verdant":
-			pitch = 1.12
-		"volcanic":
-			pitch = 0.82
 		"desert":
 			pitch = 0.94
 		"barren", "toxic":

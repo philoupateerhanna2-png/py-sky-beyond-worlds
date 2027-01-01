@@ -64,6 +64,9 @@ https://creativecommons.org/publicdomain/zero/1.0/
 | breaking/ (bfh1_breaking, bfh1_falling) | rock break, debris fall, impact | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck |
 | metal/ (clink, bing, bong) | metal impacts and clinks | https://opengameart.org/content/metal-impact-sounds | bmaczero |
 | amb/ocean_*.flac | shore break and wash | https://opengameart.org/content/beach-ocean-waves | qubodup |
+| amb/birds-isaiah658.ogg | birdsong bed, 30 s | https://opengameart.org/content/ambient-bird-sounds | isaiah658 |
+| amb/fire-1.ogg | fire crackle bed | https://opengameart.org/content/fire-crackling | antumdeluge, azorina, stoner-games |
+| amb/wind woosh loop.ogg | takeoff swell | https://opengameart.org/content/wind-whoosh-loop | sketchman3 |
 | amb/wind_amb.ogg | wind bed, 170 s | https://opengameart.org/content/windy-ambient-noise | some-weirdo |
 | ship/engine_*.wav | engine loops | https://opengameart.org/content/racing-car-engine-sound-loops | domasx2 |
 | snow/SnowWalk*.ogg | footfalls in snow | https://opengameart.org/content/walking-on-snow-sound | corerupted, ignasd |
