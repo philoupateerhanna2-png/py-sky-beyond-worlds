@@ -45,6 +45,7 @@ func _process(_delta: float) -> void:
 				_at = _n + 1
 	if _n >= _at:
 		set_process(false)
+		print("MEM static=%.1f MB" % (Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0))
 		print("PERF draw_calls=%d objects=%d tris=%d" % [
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),

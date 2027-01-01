@@ -58,18 +58,49 @@ var enabled := true
 var settings: GameSettings
 
 
+## The cues a moment can ask for with no warning: everything except the
+## per-world beds, the footfall sets and the music. Those load when the world
+## that needs them arrives, and the previous world's are released, so a run
+## never holds seven biome beds it is not standing in.
+const CORE := [
+	"mine_break", "pickup_clink", "death_fall", "land_thump", "ui_move", "ui_confirm",
+	"ui_switch", "upgrade", "link", "mission", "blaster", "growl", "hit", "impact",
+	"swipe", "reload", "engine_loop", "lift",
+]
+const AMBIENCE := ["amb_wind", "amb_ocean", "amb_birds", "amb_fire", "amb_outdoor", "amb_drone"]
+const STEPS := ["step_gravel", "step_stone", "step_wood", "step_snow", "step_snow2", "step_grass", "step_mud"]
+const MUSIC := ["music_a", "music_b"]
+
+
+func _load_stream(key: String):
+	var path := DIR + key + ".ogg"
+	if not ResourceLoader.exists(path):
+		push_warning("missing sound " + path)
+		return null
+	var s = load(path)
+	if s is AudioStreamOggVorbis and bool(FILES.get(key, false)):
+		var o: AudioStreamOggVorbis = s
+		o.loop = true
+	_streams[key] = s
+	return s
+
+
+## Loads a cue the first time it is asked for.
+func _ensure(key: String):
+	if _streams.has(key):
+		return _streams[key]
+	return _load_stream(key)
+
+
+func _release(key: String) -> void:
+	if _streams.has(key):
+		_streams.erase(key)
+
+
 func _ready() -> void:
 	_make_buses()
-	for k in FILES.keys():
-		var path := DIR + String(k) + ".ogg"
-		if not ResourceLoader.exists(path):
-			push_warning("missing sound " + path)
-			continue
-		var s = load(path)
-		if s is AudioStreamOggVorbis and bool(FILES[k]):
-			var o: AudioStreamOggVorbis = s
-			o.loop = true
-		_streams[String(k)] = s
+	for k in CORE:
+		_ensure(String(k))
 	for i in 10:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS_SFX
@@ -175,12 +206,22 @@ func set_biome_ambience(biome: String) -> void:
 			key = "amb_drone"
 		"frozen":
 			key = "amb_wind"
+	# this world's bed and footfalls, and nothing else kept in memory
+	_ensure(key)
+	for a in AMBIENCE:
+		if String(a) != key:
+			_release(String(a))
+	for st in STEPS:
+		if _surface.has(String(st)):
+			_ensure(String(st))
+		else:
+			_release(String(st))
 	if key == _ambient_key and _ambient.playing:
 		return
 	_ambient_key = key
 	var incoming := _ambient_b if _ambient.playing else _ambient
 	var outgoing := _ambient if _ambient.playing else _ambient_b
-	incoming.stream = _streams.get(key)
+	incoming.stream = _ensure(key)
 	incoming.pitch_scale = pitch
 	incoming.volume_db = -60.0
 	incoming.play()
@@ -202,7 +243,7 @@ func start_music(key: String = "music_a") -> void:
 	if _music.playing and _music_key == key:
 		return
 	_music_key = key
-	_music.stream = _streams.get(key)
+	_music.stream = _ensure(key)
 	_music.volume_db = -6.0
 	_music.play()
 
@@ -261,11 +302,14 @@ func has_stream(id: String) -> bool:
 
 func play(id: String, volume_db: float = -9.0, pitch: float = 1.0) -> void:
 	var key := _id(id)
-	if not enabled or not _streams.has(key):
+	if not enabled:
+		return
+	var st = _ensure(key)
+	if st == null:
 		return
 	var p := _pool[_next]
 	_next = (_next + 1) % _pool.size()
-	p.stream = _streams[key]
+	p.stream = st
 	p.volume_db = volume_db
 	p.pitch_scale = clampf(pitch, 0.6, 1.6)
 	p.play()
@@ -275,11 +319,14 @@ func play(id: String, volume_db: float = -9.0, pitch: float = 1.0) -> void:
 ## left, and quietens with distance.
 func play_at(id: String, at: Vector3, volume_db: float = -6.0, pitch: float = 1.0) -> void:
 	var key := _id(id)
-	if not enabled or not _streams.has(key):
+	if not enabled:
+		return
+	var st = _ensure(key)
+	if st == null:
 		return
 	var p := _pool3d[_next3d]
 	_next3d = (_next3d + 1) % _pool3d.size()
-	p.stream = _streams[key]
+	p.stream = st
 	p.global_position = at
 	p.volume_db = volume_db
 	p.pitch_scale = clampf(pitch, 0.6, 1.6)

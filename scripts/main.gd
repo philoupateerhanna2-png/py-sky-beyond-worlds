@@ -1725,7 +1725,8 @@ func _place_site(spawn: Vector3) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 7919 + 13
 	var planet: PlanetParams = world.planet
-	var pos := spawn
+	var pos := spawn + Vector3(0.0, 0.0, -120.0)
+	pos.y = world.height_at(pos.x, pos.z)
 	var best_score := -1.0
 	for attempt in 28:
 		var ang := rng.randf() * TAU
@@ -1735,9 +1736,9 @@ func _place_site(spawn: Vector3) -> void:
 		if planet.has_water and p.y < planet.sea_level + 2.5:
 			continue
 		# an outpost needs level ground: it is a building, and a building on a
-		# cliff either floats or buries itself
-		if planet.slope_at(p.x, p.z) > 0.22:
-			continue
+		# cliff either floats or buries itself. The flattest spot found wins even
+		# if none is perfect, because falling back to the spawn puts a dome in
+		# the player's face on the first frame of a new run.
 		var lo := p.y
 		var hi := p.y
 		for k in 4:
@@ -1745,13 +1746,12 @@ func _place_site(spawn: Vector3) -> void:
 			var hh := world.height_at(p.x + cos(a) * 3.6, p.z + sin(a) * 3.6)
 			lo = minf(lo, hh)
 			hi = maxf(hi, hh)
-		var score := 1.0 / (1.0 + (hi - lo))
-		if hi - lo > 1.4:
-			continue
+		var slope := planet.slope_at(p.x, p.z)
+		var score := 1.0 / (1.0 + (hi - lo) + slope * 4.0)
 		if score > best_score:
 			best_score = score
 			pos = p
-			if hi - lo < 0.5:
+			if hi - lo < 0.5 and slope < 0.2:
 				break
 	site = Site.new()
 	site.name = "Site"

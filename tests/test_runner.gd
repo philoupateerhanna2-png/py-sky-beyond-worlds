@@ -941,16 +941,33 @@ func _run() -> void:
 		"the oxygen reserve is about eight minutes, as the suit card says", "%.1f min" % reserve_min)
 
 	# ---- audio -----------------------------------------------------------
-	check(main2.audio.has_stream("step_gravel") and main2.audio.has_stream("music_a"),
-		"the real sound bank is loaded")
+	# the bank is lazy now: the files are on disk, the core cues are in memory,
+	# and a world bed arrives when that world does
+	var missing := 0
+	for k in AudioSynth.FILES.keys():
+		if not ResourceLoader.exists(AudioSynth.DIR + String(k) + ".ogg"):
+			missing += 1
+	check(missing == 0, "every sound file in the bank is on disk", "%d missing" % missing)
+	check(main2.audio.has_stream("death_fall") and main2.audio.has_stream("mission")
+		and not main2.audio.has_stream("step_gravel"),
+		"the core cues are loaded at startup and the world sets are not")
 	check(not main2.audio.has_stream("footstep") and not main2.audio.has_stream("amb_volcanic"),
 		"no cue name is translated and no dead name resolves")
 	check(main2.audio.has_stream("death_fall") and main2.audio.has_stream("mission")
 		and main2.audio.has_stream("upgrade") and main2.audio.has_stream("lift"),
 		"the cues that were silent or borrowed have their own files")
-	check(main2.audio.has_stream("amb_birds") and main2.audio.has_stream("amb_fire")
-		and main2.audio.has_stream("amb_outdoor") and main2.audio.has_stream("amb_drone"),
-		"every world bed is its own recording")
+	var beds: Array = []
+	for b in ["amb_birds", "amb_fire", "amb_outdoor", "amb_drone", "amb_ocean", "amb_wind"]:
+		var st = main2.audio._ensure(String(b))
+		if st != null and not beds.has(st):
+			beds.append(st)
+	check(beds.size() == 6, "every world bed is its own recording", "%d distinct" % beds.size())
+	# and the world he is standing in is the only one kept
+	main2.audio.set_biome_ambience("frozen")
+	check(main2.audio.has_stream("amb_wind") and not main2.audio.has_stream("amb_fire"),
+		"only the bed of the world he is on stays in memory")
+	check(not main2.audio.has_stream("step_grass") and main2.audio.has_stream("step_snow"),
+		"and only that world's footfalls")
 	check(AudioServer.get_bus_index("Music") != -1 and AudioServer.get_bus_index("SFX") != -1
 		and AudioServer.get_bus_index("Ambience") != -1, "music, effects and ambience have their own buses")
 	# the mix: three levels, independent, and they survive a save
