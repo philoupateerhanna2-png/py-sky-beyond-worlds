@@ -194,6 +194,15 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- landing and takeoff get their own beat --------------------------
+	check(main2.audio._streams.has("land") and main2.audio._streams.has("lift"), "the bank carries a landing and a lift cue")
+	main2._on_ship_landed(main2.player.global_position)
+	await _frames(1)
+	check(main2.hud.banner_label.text == "TOUCHDOWN", "a landing says so", main2.hud.banner_label.text)
+	main2._on_ship_took_off()
+	await _frames(1)
+	check(main2.hud.banner_label.text == "LIFT OFF", "a takeoff says so", main2.hud.banner_label.text)
+
 	# ---- a new link arrives with its own cue -----------------------------
 	check(main2.audio._streams.has("link"), "the sound bank carries a link cue")
 	main2.missions.index = 2

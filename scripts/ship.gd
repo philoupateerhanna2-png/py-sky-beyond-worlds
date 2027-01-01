@@ -245,6 +245,7 @@ func board(pilot: Player, audio: AudioSynth) -> void:
 	if audio:
 		audio.set_engine(true)
 		audio.play("ship", -10.0, 1.0)
+		audio.play("lift", -11.0, 1.0)
 	if world != null:
 		var b := Basis.from_euler(Vector3(0, _flight_yaw, 0))
 		for off in [Vector3(0, 0.1, -3.1), Vector3(-1.75, 0.1, 2.2), Vector3(1.75, 0.1, 2.2)]:
@@ -303,6 +304,7 @@ func _touchdown() -> void:
 	_engine_on = false
 	if _audio:
 		_audio.play("ship", -13.0, 0.8)
+		_audio.play("land", -8.0, 1.0)
 	# dust off the pads and a compress of the legs, so the hull arrives with weight
 	for off in [Vector3(0, 0.1, -3.1), Vector3(-1.75, 0.1, 2.2), Vector3(1.75, 0.1, 2.2)]:
 		CombatFX.dust_puff(self, off)

@@ -165,6 +165,8 @@ func _build() -> void:
 	_streams["ship"] = _wav(_gen_ship(4.0), true)
 	_streams["ui"] = _wav(_gen_ui(), false)
 	_streams["link"] = _wav(_gen_link(), false)
+	_streams["land"] = _wav(_gen_land(), false)
+	_streams["lift"] = _wav(_gen_lift(), false)
 	_streams["hit"] = _wav(_gen_hit(), false)
 	_streams["blaster"] = _wav(_gen_blaster(), false)
 	_streams["reload"] = _wav(_gen_reload(), false)
@@ -435,6 +437,36 @@ func _gen_ship(dur: float) -> PackedFloat32Array:
 
 ## The plan changing: two soft notes rising, longer and lower than a pickup so
 ## it reads as the game turning a page rather than another item in the satchel.
+## Pads on the ground: a low thump with grit on the tail, so a landing lands.
+func _gen_land() -> PackedFloat32Array:
+	var n := int(0.45 * RATE)
+	var a := PackedFloat32Array()
+	a.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for i in n:
+		var t := float(i) / float(RATE)
+		var thump := sin(TAU * (70.0 - 26.0 * t) * t) * exp(-t * 9.0)
+		var grit := rng.randf_range(-1.0, 1.0) * exp(-t * 22.0) * 0.16
+		a[i] = thump * 0.55 + grit
+	return a
+
+
+## Leaving the pads: a low swell under the engines, gone almost as it starts.
+func _gen_lift() -> PackedFloat32Array:
+	var n := int(0.75 * RATE)
+	var a := PackedFloat32Array()
+	a.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7171
+	for i in n:
+		var t := float(i) / float(RATE)
+		var f := 120.0 + 240.0 * (t / 0.75)
+		var swell := sin(PI * clampf(t / 0.75, 0.0, 1.0))
+		a[i] = (sin(TAU * f * t) * 0.28 + rng.randf_range(-1.0, 1.0) * 0.07) * swell
+	return a
+
+
 func _gen_link() -> PackedFloat32Array:
 	var n := int(0.62 * RATE)
 	var a := PackedFloat32Array()

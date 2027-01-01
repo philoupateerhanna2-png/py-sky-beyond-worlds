@@ -344,6 +344,7 @@ func rebuild_world(p_seed: int) -> void:
 	ship.rotation.y = deg_to_rad(38.0)
 	ship.place_on_ground()
 	ship.landed.connect(_on_ship_landed)
+	ship.took_off.connect(_on_ship_took_off)
 	ship.cine_begin.connect(_on_ship_cine_begin)
 	ship.cine_end.connect(_on_ship_cine_end)
 	# a death puts him back beside the ship, so the ship is what the spawn
@@ -669,6 +670,10 @@ func capture_view(view: String) -> void:
 			_capture_flight()
 		"land":
 			_capture_land()
+		"touchdown":
+			# the arrival word, held long enough for the camera to catch it
+			hud.banner("TOUCHDOWN")
+			hud.set("_banner_t", 600.0)
 		"mission":
 			inventory.add("ferrite", 4)
 			missions.notify_mined("ferrite", 4)
@@ -1613,8 +1618,13 @@ func _on_ship_cine_end() -> void:
 	_hud_fade(1.0, 0.45)
 
 
+## An arrival is worth one word, not a status line.
+func _on_ship_took_off() -> void:
+	hud.banner("LIFT OFF")
+
+
 func _on_ship_landed(at: Vector3) -> void:
-	hud.toast("Touchdown")
+	hud.banner("TOUCHDOWN")
 	visited[str(seed_value)] = true
 	_autosave()
 	if player != null and ship != null:
