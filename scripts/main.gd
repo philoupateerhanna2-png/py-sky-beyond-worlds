@@ -623,6 +623,17 @@ func capture_view(view: String) -> void:
 		if hud != null:
 			hud.set("_toast_time", 600.0)
 		return
+	if view == "deathcraft":
+		# dead, with C pressed: the death screen has to stay the one thing on
+		# screen, so the fabricator must not open behind or over it
+		player._dead = true
+		player._death_t = 600.0
+		hud.on_player_died()
+		var deadpress := InputEventKey.new()
+		deadpress.keycode = KEY_C
+		deadpress.pressed = true
+		_unhandled_input(deadpress)
+		return
 	if view == "contracts":
 		# the chain finished, the board built, and the HUD left running so the
 		# mission card can be judged where a player actually reads it
@@ -1492,6 +1503,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: int = event.keycode
+	# A dead suit is a state, not a menu. While he is down the only keys that
+	# answer are waking up and pausing, so the fabricator cannot open on top of
+	# the death screen and the screen stays the one thing he has to read.
+	if player != null and player._dead and k != KEY_ESCAPE:
+		return
 	match k:
 		KEY_I:
 			if character.visible:

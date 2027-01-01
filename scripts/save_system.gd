@@ -4,6 +4,8 @@ extends Node
 ## which deposits have already been mined.
 
 const SAVE_PATH := "user://pysky_save.json"
+const TMP_PATH := "user://pysky_save.json.tmp"
+const BAK_PATH := "user://pysky_save.json.bak"
 const VERSION := 1
 
 
@@ -42,18 +44,44 @@ func save_game(main) -> bool:
 		data["ship_yaw"] = main.ship.rotation.y
 	if main.beacon != null and is_instance_valid(main.beacon):
 		data["beacon_at"] = [main.beacon.global_position.x, main.beacon.global_position.y, main.beacon.global_position.z]
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	# The save is written to a scratch file first and only moved into place once
+	# it is complete. Quitting or losing power in the middle of an autosave then
+	# costs the last few minutes instead of the whole run: the old save is still
+	# there, and the half-written one never becomes the save he loads.
+	var f := FileAccess.open(TMP_PATH, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
-	return true
+	var check := FileAccess.open(TMP_PATH, FileAccess.READ)
+	if check == null:
+		return false
+	var written := check.get_as_text()
+	check.close()
+	if not (JSON.parse_string(written) is Dictionary):
+		# a truncated or broken write never replaces a save that works
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PATH))
+		return false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(BAK_PATH))
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(BAK_PATH))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(TMP_PATH), ProjectSettings.globalize_path(SAVE_PATH))
+	return FileAccess.file_exists(SAVE_PATH)
 
 
 func read_save() -> Dictionary:
-	if not has_save():
+	var data := _read_path(SAVE_PATH)
+	if data.is_empty():
+		# the write was interrupted before the new save landed, so the copy from
+		# before it is the run he gets back
+		data = _read_path(BAK_PATH)
+	return data
+
+
+func _read_path(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
 		return {}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {}
 	var text := f.get_as_text()

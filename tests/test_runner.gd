@@ -1109,6 +1109,31 @@ func _run() -> void:
 	main2.hud.clear_site_waypoint()
 	check(not main2.hud._site_mark.visible, "and hides it when it is not")
 
+	# ---- a save interrupted mid-write never takes the run with it --------
+	main2.saves.save_game(main2)
+	main2.player.fuel = 71.0
+	main2.saves.save_game(main2)
+	check(not FileAccess.file_exists(SaveSystem.TMP_PATH), "a finished save leaves no half-written file behind")
+	# pretend the game was killed halfway through the next autosave
+	var broken := FileAccess.open(SaveSystem.SAVE_PATH, FileAccess.WRITE)
+	broken.store_string('{"version": 1, "seed": 7, "fuel"')
+	broken.close()
+	var recovered: Dictionary = main2.saves.read_save()
+	check(not recovered.is_empty(), "a torn save falls back to the copy before it instead of losing the run")
+	check(recovered.has("seed") and recovered.has("position") and recovered.has("inventory"),
+		"and that copy is a real run, not an empty file", str(recovered.keys().size()))
+	check(FileAccess.file_exists(SaveSystem.BAK_PATH), "the previous save is kept beside the current one")
+	main2.saves.save_game(main2)
+	check(main2.saves.load_game(main2), "the game still loads from the save after a torn write was recovered")
+	# ---- a dead suit does not open panels -------------------------------
+	main2.player._dead = true
+	var deadkey := InputEventKey.new()
+	deadkey.keycode = KEY_C
+	deadkey.pressed = true
+	main2._unhandled_input(deadkey)
+	check(not main2.hud.is_open("craft"), "the fabricator stays shut while he is dead")
+	main2.player._dead = false
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")
