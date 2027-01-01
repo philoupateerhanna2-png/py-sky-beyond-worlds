@@ -577,6 +577,22 @@ func set_space_mode(on: bool) -> void:
 	crosshair.visible = not on
 
 
+## Flying in the air: the cockpit has its own instruments. The suit vitals, the
+## planet card, the satchel strip, the rifle and the crosshair are all things he
+## cannot act on from the seat, and they bury the altitude reading he does need.
+## Space hides more than this, because there the target bracket replaces the
+## compass; in the air the compass is the instrument.
+func set_cockpit_mode(on: bool) -> void:
+	vitals_panel.visible = not on
+	planet_card.visible = not on
+	hotbar.visible = not on
+	weapon_panel.visible = not on
+	crosshair.visible = not on
+	mission_panel.visible = not on
+	compass.visible = true
+	ship_panel.visible = false
+
+
 func set_ship_status(shield: float, shield_max: float, hull: float, hull_max: float, target_m: float) -> void:
 	if ship_shield_fill == null:
 		return
@@ -670,7 +686,9 @@ func _build_center() -> void:
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt_label)
 	# which control context he is in, and the keys that matter in it
-	mode_label = _label("", 11, Color(0.72, 0.95, 1.0, 0.6))
+	# small and quiet in a corner, but readable: it is the one line that says
+	# where he is, and at 0.6 alpha it was a grey smudge
+	mode_label = _label("", 12, Color(0.78, 0.96, 1.0, 0.85))
 	mode_label.position = Vector2(22, 132)
 	mode_label.size = Vector2(220, 16)
 	mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -808,7 +826,7 @@ func _key_row(key: String, act: String) -> HBoxContainer:
 
 ## One list row: number chip, name, hint line and a right-hand status string.
 ## Rows stripe and highlight so a list of recipes reads as a list.
-func _row(parent: VBoxContainer, n: int, title: String, hint: String, right: String, good: bool) -> void:
+func _row(parent: VBoxContainer, n: int, title: String, hint: String, right: String, good: bool) -> PanelContainer:
 	var row := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	var stripe: bool = n % 2 == 0
@@ -836,6 +854,7 @@ func _row(parent: VBoxContainer, n: int, title: String, hint: String, right: Str
 		var r := _label(right, 12, Color(0.98, 0.84, 0.4) if good else Color(0.58, 0.62, 0.6))
 		r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		hb.add_child(r)
+	return row
 
 
 func _add_line(parent: VBoxContainer, text: String, color: Color) -> Label:
@@ -1056,7 +1075,10 @@ func refresh_crafting(crafting: Crafting, inv: Inventory) -> void:
 		var r: Dictionary = crafting.RECIPES[i]
 		var ok := crafting.can_craft(i, inv)
 		var status := crafting.cost_text(i) if ok else crafting.missing_text(i, inv)
-		_row(craft_box, i + 1, String(r["name"]), String(r["hint"]), status, ok)
+		var row := _row(craft_box, i + 1, String(r["name"]), String(r["hint"]), status, ok)
+		# what he can build now sits forward, what he cannot sits back: the
+		# screen answers "what can I make" without reading every cost
+		row.modulate.a = 1.0 if ok else 0.68
 	_add_line(craft_box, "1-%d to build   C to close" % crafting.RECIPES.size(), Color(0.55, 0.68, 0.8))
 
 
@@ -1073,7 +1095,8 @@ func refresh_upgrades(upgrades: Upgrades, inv: Inventory) -> void:
 		for k in maxl:
 			pips += "\u25c6" if k < lvl else "\u25c7"
 		var cost := upgrades.cost_text(id)
-		_row(upgrade_box, i + 1, String(t["name"]), String(t["effect"]), pips + "   " + ("MAX LEVEL" if cost == "MAX" else "Cost: " + cost), afford)
+		var urow := _row(upgrade_box, i + 1, String(t["name"]), String(t["effect"]), pips + "   " + ("MAX LEVEL" if cost == "MAX" else "Cost: " + cost), afford)
+		urow.modulate.a = 1.0 if afford else 0.68
 	_add_line(upgrade_box, "1-3 to buy   U to close", Color(0.55, 0.68, 0.8))
 
 
@@ -1096,6 +1119,8 @@ func refresh_settings(settings: GameSettings) -> void:
 		_row(settings_box, i + 1, String(GameSettings.LEVELS[i]), "quality preset", "ACTIVE" if on else "", on)
 	_row(settings_box, 4, "Resolution", "render scale", "%d%%" % int(settings.resolution_scale * 100.0), false)
 	_row(settings_box, 5, "Particles", "effect density", "%d%%" % int(settings.particle_scale * 100.0), false)
+	# the screen says how to change what it is showing, like the other screens do
+	_add_line(settings_box, "1-3 preset   4 resolution   5 particles   P to close", Color(0.55, 0.68, 0.8))
 
 
 func show_panel(name: String, on: bool) -> void:

@@ -27,6 +27,7 @@ var cockpit: Cockpit
 var space: SpaceScene
 ## Which world the chart is pointing at, so a climb goes somewhere.
 var _course := 0
+var _hud_flight := false
 var _saved_env: Environment
 
 var seed_value := 0
@@ -974,6 +975,10 @@ func _process(delta: float) -> void:
 		if alt >= 640.0:
 			_leave_atmosphere()
 			return
+	# the screen changes with the seat, once, when he gets in or out of it
+	if flying != _hud_flight:
+		_hud_flight = flying
+		hud.set_cockpit_mode(flying)
 	var near_ship := ship != null and is_instance_valid(ship) and not flying and player.global_position.distance_to(ship.global_position) < 9.5
 	var prompt := ""
 	if flying:

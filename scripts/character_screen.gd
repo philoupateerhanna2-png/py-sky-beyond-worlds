@@ -25,7 +25,8 @@ func _ready() -> void:
 	_track(title, 4)
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
 	title.add_theme_constant_override("shadow_offset_y", 2)
-	_label(root, "I or ESC to close", Vector2(1110, 34), 12, Color(0.5, 0.66, 0.76))
+	# readable from a couch, not a whisper: it is the only way out of this screen
+	_label(root, "I or ESC to close", Vector2(1100, 32), 14, Color(0.78, 0.9, 0.98))
 	var rule := ColorRect.new()
 	rule.color = Color(CYAN, 0.4)
 	rule.position = Vector2(40, 66)
