@@ -857,6 +857,67 @@ func _run() -> void:
 	check(main2.player.oxygen > 30.0, "oxygen recovers under a breathable sky", "%.0f" % main2.player.oxygen)
 
 
+	# ---- QA pass 1: what the fixes are for --------------------------------
+	# shield and oxygen are part of the run, so a reload must not hand them back
+	main2.player.shield = main2.player.max_shield * 0.2
+	main2.player.oxygen = main2.player.max_oxygen * 0.3
+	main2.saves.save_game(main2)
+	main2.player.shield = main2.player.max_shield
+	main2.player.oxygen = main2.player.max_oxygen
+	main2.saves.load_game(main2)
+	check(absf(main2.player.shield - main2.player.max_shield * 0.2) < 1.0,
+		"the shield he had left survives a reload", "%.0f of %.0f" % [main2.player.shield, main2.player.max_shield])
+	check(absf(main2.player.oxygen - main2.player.max_oxygen * 0.3) < 1.0,
+		"the oxygen he had left survives a reload", "%.0f of %.0f" % [main2.player.oxygen, main2.player.max_oxygen])
+	check(main2._last_save_msec > 0 and main2.save_note().contains("saved"),
+		"a loaded run does not claim it has never been saved", main2.save_note())
+
+	# one link clearing is not the mission
+	main2._on_objective_complete(0, "First Footing", "20 Ferrite, 12 Carbon")
+	await _frames(2)
+	check(main2.hud.banner_label.text == "LINK COMPLETE",
+		"clearing a link says link, not mission", main2.hud.banner_label.text)
+	main2._on_chain_complete()
+	await _frames(2)
+	check(main2.hud.banner_label.text == "MISSION COMPLETE",
+		"clearing the chain says mission", main2.hud.banner_label.text)
+
+	# the mission readout must not point at the ship for a beacon that is not built
+	main2.missions.index = 1
+	main2.missions.progress = 0
+	if main2.beacon != null and is_instance_valid(main2.beacon):
+		main2.beacon.queue_free()
+		main2.beacon = null
+	await _frames(4)
+	check(main2.hud.mission_dist.text == "",
+		"a beacon that is not built shows no distance", "readout '%s'" % main2.hud.mission_dist.text)
+
+	# ---- QA pass 2: nothing can strand him --------------------------------
+	# every world must be able to feed the whole fabricator, or a link dead-ends
+	# a fresh world, not the one the earlier tests have already mined out
+	var fresh = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(fresh)
+	await _frames(30)
+	var kinds := {}
+	for chunk in fresh.world.chunks.values():
+		for child in chunk.get_children():
+			if child is WorldResource:
+				kinds[String(child.kind)] = int(kinds.get(String(child.kind), 0)) + 1
+	fresh.queue_free()
+	await _frames(4)
+	check(kinds.has("ferrite") and kinds.has("carbon") and kinds.has("sodium"),
+		"every ore the fabricator needs is on the ground", str(kinds))
+	# the beacon link is the one that needs two recipes in a row: plating, then cell
+	var inv_before: Dictionary = main2.inventory.to_dict()
+	main2.inventory.add("ferrite", 40)
+	main2.inventory.add("sodium", 10)
+	check(main2.crafting.craft(0, main2.inventory, main2.player), "plating can be made from ore on this world")
+	check(main2.crafting.craft(2, main2.inventory, main2.player), "a power cell can be made from ore on this world")
+	check(main2.crafting.craft(3, main2.inventory, main2.player), "the beacon can be made from what those two produce")
+	check(main2.beacon != null and is_instance_valid(main2.beacon), "making the beacon puts it in the world")
+	# travel costs nothing, so a hazard link can always be reached
+	check(main2.destinations.size() > 1, "there is more than one world to fly to", "%d charted" % main2.destinations.size())
+
 	# ---- audio -----------------------------------------------------------
 	check(main2.audio.has_stream("step_gravel") and main2.audio.has_stream("music_a"),
 		"the real sound bank is loaded")

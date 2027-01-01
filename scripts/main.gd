@@ -289,7 +289,7 @@ func _play_intro_video() -> bool:
 	intro_video.stream = stream
 	intro_video.expand = true
 	intro_video.set_anchors_preset(Control.PRESET_FULL_RECT)
-	intro_video.size = Vector2(1280, 720)
+	intro_video.set_deferred("size", Vector2(1280, 720))
 	intro_video.finished.connect(_end_intro_video)
 	_intro_layer.add_child(intro_video)
 	intro_video.play()
@@ -1330,8 +1330,9 @@ func _process(delta: float) -> void:
 	if ship != null and is_instance_valid(ship):
 		ship_dist = player.global_position.distance_to(ship.global_position)
 	hud.set_compass(heading, (ship.altitude() if flying else ship_dist))
-	# mission readout: distance follows whatever the current objective points at
-	var mdist := ship_dist
+	# mission readout: distance follows whatever the current objective points at.
+	# -1 means "there is nothing to walk to yet", which is not the ship's range.
+	var mdist := -1.0 if missions.current_id() == "beacon" and (beacon == null or not is_instance_valid(beacon)) else ship_dist
 	var cur := missions.current()
 	if missions.current_id() == "beacon" and beacon != null and is_instance_valid(beacon):
 		mdist = player.global_position.distance_to(beacon.global_position)
@@ -1340,7 +1341,7 @@ func _process(delta: float) -> void:
 		for c in creatures.creatures:
 			if is_instance_valid(c) and c.hostile and c.hp > 0.0:
 				nearest = minf(nearest, player.global_position.distance_to(c.global_position))
-		mdist = 0.0 if nearest > 1e8 else nearest
+		mdist = -1.0 if nearest > 1e8 else nearest
 	elif String(cur.get("ore", "")) != "":
 		# point at the nearest deposit of the ore this link asks for, so the
 		# readout never sends him to a rock that cannot count
@@ -1350,7 +1351,7 @@ func _process(delta: float) -> void:
 			for child in chunk.get_children():
 				if child is WorldResource and String(child.kind) == want:
 					ore_d = minf(ore_d, player.global_position.distance_to(child.global_position))
-		mdist = 0.0 if ore_d > 1e8 else ore_d
+		mdist = -1.0 if ore_d > 1e8 else ore_d
 	hud.set_mission(missions.title(), missions.objective_text(), mdist, missions.fraction(), missions.reward_text())
 	hud.set_exploration(float(world.mined.size()) / 30.0)
 	if audio != null:
@@ -1624,7 +1625,8 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 	upgrades.apply(player, player.blaster)
 	missions.last_title = title
 	missions.last_reward = reward_text
-	hud.banner("MISSION COMPLETE")
+	# one link is not the mission: the banner says which of the two happened
+	hud.banner("LINK COMPLETE")
 	hud.toast("%s  -  %s" % [title, reward_text])
 	audio.play("link", -6.0, 1.0)
 	hud.refresh_inventory()
@@ -1636,7 +1638,7 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 
 
 func _on_chain_complete() -> void:
-	hud.banner("MISSION CHAIN COMPLETE")
+	hud.banner("MISSION COMPLETE")
 	hud.toast("Every objective cleared. The system is yours.")
 	audio.play("mission", -4.0, 1.0)
 

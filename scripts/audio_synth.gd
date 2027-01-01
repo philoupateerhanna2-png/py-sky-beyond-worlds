@@ -234,6 +234,23 @@ func set_engine(on: bool) -> void:
 		_engine.stop()
 
 
+## Quitting while a loop plays leaves the decoded stream alive: stop everything
+## and drop the streams before the tree goes away.
+func _exit_tree() -> void:
+	enabled = false
+	for p in _pool:
+		p.stop()
+		p.stream = null
+	for p in _pool3d:
+		p.stop()
+		p.stream = null
+	for p in [_ambient, _ambient_b, _jet, _engine, _music]:
+		if p != null:
+			p.stop()
+			p.stream = null
+	_streams.clear()
+
+
 func _id(id: String) -> String:
 	return String(ALIASES.get(id, id))
 

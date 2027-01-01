@@ -1086,7 +1086,8 @@ func set_compass(heading_deg: float, distance_m: float) -> void:
 func set_mission(title: String, line: String, distance_m: float, frac: float = -1.0, reward: String = "") -> void:
 	mission_title.text = title
 	mission_line.text = line
-	mission_dist.text = "%d m" % int(distance_m)
+	# a link that has nothing to walk to yet says so rather than showing a range
+	mission_dist.text = "%d m" % int(distance_m) if distance_m >= 0.0 else ""
 	if frac >= 0.0:
 		mission_fill.size.x = 304.0 * clampf(frac, 0.0, 1.0)
 	mission_reward.text = ("REWARD  " + reward) if reward != "" else ""
@@ -1098,11 +1099,14 @@ func banner(text: String) -> void:
 	_banner_t = 2.8
 
 
+## A percentage of an unstated total is a number that cannot be checked, and it
+## reads 100% long before the world is worked out. The panel says how many
+## deposits he has taken against a stated target instead.
 func set_exploration(frac: float) -> void:
 	var f := clampf(frac, 0.0, 1.0)
 	explore_fill.size.x = maxf(1.0, 94.0 * f)
 	if explore_label != null:
-		explore_label.text = "%d%%" % int(round(f * 100.0))
+		explore_label.text = "%d of %d" % [int(round(f * 30.0)), 30]
 
 
 func toast(text: String) -> void:

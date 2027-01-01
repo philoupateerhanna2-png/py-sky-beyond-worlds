@@ -24,6 +24,8 @@ func save_game(main) -> bool:
 		"ambience_volume": main.settings.ambience_volume,
 		"position": [main.player.global_position.x, main.player.global_position.y, main.player.global_position.z],
 		"health": main.player.health,
+		"shield": main.player.shield,
+		"oxygen": main.player.oxygen,
 		"fuel": main.player.fuel,
 		"inventory": main.inventory.to_dict(),
 		"mined": main.world.mined.keys(),
@@ -107,7 +109,14 @@ func load_game(main) -> bool:
 	if pos is Array and pos.size() == 3:
 		main.player.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
 	main.player.health = float(data.get("health", 100.0))
+	# shield and oxygen were never written down, so a reload handed him a full
+	# shield and a full tank whatever he had actually left
+	main.player.shield = float(data.get("shield", main.player.max_shield))
+	main.player.oxygen = float(data.get("oxygen", main.player.max_oxygen))
+	main.player.shield_changed.emit(main.player.shield, main.player.max_shield)
+	main.player.oxygen_changed.emit(main.player.oxygen, main.player.max_oxygen)
 	main.player.fuel = float(data.get("fuel", 100.0))
+	main._last_save_msec = Time.get_ticks_msec()
 	main.player.health_changed.emit(main.player.health, main.player.MAX_HEALTH)
 	main.player.fuel_changed.emit(main.player.fuel, main.player.MAX_FUEL)
 	return true
