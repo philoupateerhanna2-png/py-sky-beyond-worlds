@@ -153,6 +153,34 @@ func _ready() -> void:
 
 
 ## Is there a run waiting for him? Read from the save file, not from memory.
+## When the game last wrote a save, for the pause screen to say out loud.
+var _last_save_msec := 0
+
+
+## The game keeps its own copy of where he got to: a bad dive or a crash then
+## costs the last few minutes, not the session.
+func _autosave() -> void:
+	if saves == null or player == null or world == null:
+		return
+	if saves.save_game(self):
+		_last_save_msec = Time.get_ticks_msec()
+
+
+## One plain line about the save, so he never has to guess whether he is safe.
+func save_note() -> String:
+	if _last_save_msec <= 0:
+		return "Autosave on  -  not saved yet"
+	var secs := int((Time.get_ticks_msec() - _last_save_msec) / 1000.0)
+	var when := "just now"
+	if secs >= 3600:
+		when = "%d hours ago" % (secs / 3600)
+	elif secs >= 120:
+		when = "%d minutes ago" % (secs / 60)
+	elif secs >= 45:
+		when = "a minute ago"
+	return "Autosave on  -  saved %s" % when
+
+
 func has_save_to_continue() -> bool:
 	return saves != null and saves.has_save()
 
@@ -425,7 +453,13 @@ func capture_view(view: String) -> void:
 		open_menu()
 		return
 	if view == "pause":
+		# show the save line as it reads once the game has actually saved
+		_autosave()
 		open_pause()
+		return
+	if view == "death":
+		# the death screen as he sees it, over the world he just lost
+		hud.on_player_died()
 		return
 	if view == "objectives":
 		open_objectives()
@@ -854,6 +888,7 @@ func open_pause() -> void:
 	close_screens()
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "Pause"
+	pause_menu.note = save_note()
 	add_child(pause_menu)
 	pause_menu.chosen.connect(_on_pause)
 	_set_world_active(false)
@@ -882,6 +917,7 @@ func _on_pause(action: String) -> void:
 		"save":
 			close_pause()
 			if saves.save_game(self):
+				_last_save_msec = Time.get_ticks_msec()
 				hud.toast("Progress saved")
 			else:
 				hud.toast("Save failed")
@@ -1470,6 +1506,8 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 	hud.toast("%s  -  %s" % [title, reward_text])
 	audio.play("pickup", -6.0, 1.25)
 	hud.refresh_inventory()
+	# a link is the natural checkpoint: write it down before he wanders off
+	_autosave()
 	# let the completion land, then say what the new link wants, once
 	await get_tree().create_timer(1.1).timeout
 	_announce_link()
@@ -1547,6 +1585,7 @@ func _on_ship_cine_end() -> void:
 
 func _on_ship_landed(at: Vector3) -> void:
 	hud.toast("Touchdown")
+	_autosave()
 	if player != null and ship != null:
 		player.spawn_point = ship.global_position + Vector3(6.0, 0.0, 6.0)
 

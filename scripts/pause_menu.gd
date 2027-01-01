@@ -7,6 +7,9 @@ signal chosen(action: String)
 
 const CYAN := Color(0.38, 0.86, 1.0)
 
+## What the game wants to say about saving, set before the menu is added.
+var note := ""
+
 
 func _ready() -> void:
 	layer = 24
@@ -59,6 +62,13 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: chosen.emit(action))
 		box.add_child(b)
 	(box.get_child(0) as Button).grab_focus.call_deferred()
+	if note != "":
+		var save_line := Label.new()
+		save_line.text = note
+		save_line.position = Vector2(80, 630)
+		save_line.add_theme_font_size_override("font_size", 12)
+		save_line.add_theme_color_override("font_color", Color(0.55, 0.68, 0.78))
+		root.add_child(save_line)
 	var hint := Label.new()
 	hint.text = "esc  resume"
 	hint.position = Vector2(80, 660)

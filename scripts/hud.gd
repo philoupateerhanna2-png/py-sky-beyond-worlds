@@ -40,6 +40,7 @@ var weapon_panel: Panel
 var ship_panel: Panel
 var ship_shield_fill: ColorRect
 var ship_hull_fill: ColorRect
+var death_note: Label
 var flight_panel: Panel
 var flight_throttle_fill: ColorRect
 var flight_shield_value: Label
@@ -771,6 +772,11 @@ func _build_center() -> void:
 	death_label.position = Vector2(0, 330)
 	death_label.size = Vector2(1280, 60)
 	death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_note = _label("", 15, Color(0.88, 0.9, 0.92, 0.9))
+	death_note.position = Vector2(0, 384)
+	death_note.size = Vector2(1280, 24)
+	death_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_overlay.add_child(death_note)
 	death_overlay.add_child(death_label)
 
 	banner_label = _label("", 26, Color(1.0, 0.86, 0.4))
@@ -1052,11 +1058,15 @@ func on_player_damaged(amount: float, from_pos: Vector3) -> void:
 
 func on_player_died() -> void:
 	death_label.text = "SUIT INTEGRITY LOST"
+	# what a death costs, said once, while he is looking at the screen
+	death_note.text = "You keep your satchel, your builds and your place in the chain. You wake beside the ship with the shield at 35%."
 	death_overlay.color = Color(0.08, 0.0, 0.0, 0.62)
 
 
 func on_player_respawned(penalty: String) -> void:
 	death_label.text = ""
+	if death_note != null:
+		death_note.text = ""
 	death_overlay.color = Color(0.08, 0.0, 0.0, 0.0)
 	toast(penalty)
 

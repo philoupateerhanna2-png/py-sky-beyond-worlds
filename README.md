@@ -4,17 +4,15 @@ A first-person exploration and survival game made with Godot 4.3. You touch down
 on an uncharted world with a damaged explorer ship, survey it on foot, mine what
 the ground gives up, build what you need, and fly on to the next world.
 
+## Play in your browser
+
+https://philoupateerhanna2-png.github.io/py-sky-beyond-worlds/
+
 ## Running it
 
 - Windows: unzip the release and run `PYSky.exe`. No install, no dependencies.
 - From source: open `project.godot` in Godot 4.3 and press F5.
 - Web: the web export serves `index.html` from any static host.
-
-## Play in your browser
-
-The same game runs on a phone or a laptop with no download: https://philoupateerhanna2-png.github.io/py-sky-beyond-worlds/
-
-Open it in landscape. On a touch device the on-screen stick and buttons switch on by themselves; on a desktop it uses mouse and keyboard. First load is about 39 MB.
 
 ## Controls
 

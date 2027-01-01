@@ -194,6 +194,18 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- saving says when it happened, death says what it costs ----------
+	main2._last_save_msec = 0
+	check(main2.save_note().contains("not saved yet"), "before a save the note says so", main2.save_note())
+	main2._autosave()
+	await _frames(1)
+	check(main2._last_save_msec > 0, "an autosave writes itself")
+	check(main2.save_note().contains("saved just now"), "after a save the note says when", main2.save_note())
+	main2.hud.on_player_died()
+	check(main2.hud.death_note.text.contains("keep"), "the death screen says what he keeps", main2.hud.death_note.text)
+	main2.hud.on_player_respawned("")
+	check(main2.hud.death_note.text == "", "the death line clears on respawn")
+
 	# ---- the seat shows state, not the key legend ------------------------
 	main2.hud.set_flight_state(true, 0.5, true, true)
 	# on foot the frame loop puts the panel away again, so read it as the seat
