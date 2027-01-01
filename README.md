@@ -10,12 +10,6 @@ A first-person space exploration game made with Godot 4.3. You land on a planet,
 
 There is nothing to install. The game saves to your Windows user folder.
 
-## Play in your browser
-
-The same game runs on a phone or a laptop with no download: https://philoupateerhanna2-png.github.io/py-sky-beyond-worlds/
-
-Open it in landscape. On a touch device the on-screen stick and buttons switch on by themselves; on a desktop it uses mouse and keyboard. First load is about 39 MB.
-
 ## Controls
 
 Press **H** in game for the full key map, split by context: on foot, ship on the ground, ship in atmosphere, ship in space, and the keys that work anywhere.

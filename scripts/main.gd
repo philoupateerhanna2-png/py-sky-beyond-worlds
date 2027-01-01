@@ -19,6 +19,7 @@ var interactor: Interactor
 var menu: MainMenu
 var star_map: StarMap
 var character: CharacterScreen
+var touch_layer: CanvasLayer
 var pause_menu: PauseMenu
 var objectives: ObjectivesScreen
 var tutorial: Tutorial
@@ -747,6 +748,28 @@ func open_menu() -> void:
 	_set_world_active(false)
 
 
+## The bar along the bottom of the phone layout opens what used to need a key.
+func _on_touch_panel(name: String) -> void:
+	audio.play("ui", -12.0, 1.0)
+	match name:
+		"inv":
+			if character.visible:
+				close_screens()
+			else:
+				open_character()
+		"craft":
+			_toggle("craft")
+		"map":
+			if star_map.visible:
+				close_screens()
+			else:
+				open_map()
+		"upgrades":
+			_toggle("upgrades")
+		"pause":
+			open_pause()
+
+
 func open_map() -> void:
 	close_screens()
 	star_map.open(destinations, seed_value)
@@ -1036,9 +1059,11 @@ func _build_destinations() -> void:
 func _setup_touch() -> void:
 	# Windows desktops with a touch panel must not lose the planet card to a
 	# thumbstick they will never use, so only a real phone or an explicit ask.
-	if not (OS.has_feature("mobile") or OS.get_environment("PYSKY_TOUCH") == "1"):
+	if not Device.wants_touch():
 		return
-	add_child(load("res://scripts/touch_controls.gd").new())
+	touch_layer = load("res://scripts/touch_controls.gd").new()
+	add_child(touch_layer)
+	touch_layer.panel.connect(_on_touch_panel)
 	if hud != null:
 		hud.set_touch_layout(true)
 
@@ -1063,6 +1088,8 @@ func _process(delta: float) -> void:
 	if flying != _hud_flight:
 		_hud_flight = flying
 		hud.set_cockpit_mode(flying)
+		if touch_layer != null:
+			touch_layer.set_flight(flying)
 	var near_ship := ship != null and is_instance_valid(ship) and not flying and player.global_position.distance_to(ship.global_position) < 9.5
 	var prompt := ""
 	if flying:

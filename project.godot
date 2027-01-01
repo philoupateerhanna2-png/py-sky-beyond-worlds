@@ -12,6 +12,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Capture="*res://scripts/capture.gd"
+Device="*res://scripts/device.gd"
 Touch="*res://scripts/touch_state.gd"
 
 [display]

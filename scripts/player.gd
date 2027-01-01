@@ -196,12 +196,15 @@ func set_spawn(p: Vector3) -> void:
 func _input(event: InputEvent) -> void:
 	if not look_enabled:
 		return
-	if event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Touch.active):
-		yaw -= event.relative.x * 0.0026
-		pitch += event.relative.y * 0.0022
+	if event is InputEventMouseMotion and not Touch.suppress_look and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Touch.active):
+		# a thumb needs a little more travel per degree than a mouse
+		var s := 1.45 if Touch.active else 1.0
+		yaw -= event.relative.x * 0.0026 * s
+		pitch += event.relative.y * 0.0022 * s
 		pitch = clamp(pitch, -0.55, 1.15)
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		# a phone never captures the pointer: it would fight the page
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Touch.active:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -258,18 +261,18 @@ func _physics_process(delta: float) -> void:
 	var right := camera.global_transform.basis.x
 	right.y = 0.0
 	right = right.normalized()
-	if Input.is_key_pressed(KEY_W):
+	if Touch.down(KEY_W):
 		wish += fwd
-	if Input.is_key_pressed(KEY_S):
+	if Touch.down(KEY_S):
 		wish -= fwd
-	if Input.is_key_pressed(KEY_D):
+	if Touch.down(KEY_D):
 		wish += right
-	if Input.is_key_pressed(KEY_A):
+	if Touch.down(KEY_A):
 		wish -= right
 	if wish.length() > 0.01:
 		wish = wish.normalized()
 
-	var running := Input.is_key_pressed(KEY_SHIFT)
+	var running := Touch.down(KEY_SHIFT)
 	var target_speed := RUN_SPEED if running else WALK_SPEED
 	var accel := ACCEL if is_on_floor() else AIR_ACCEL
 	# he carries weight: starting takes a beat, and stopping slides instead of
@@ -285,7 +288,7 @@ func _physics_process(delta: float) -> void:
 	top_speed = maxf(top_speed, move_speed)
 
 	# --- jump / jetpack
-	var space_down := Input.is_key_pressed(KEY_SPACE)
+	var space_down := Touch.down(KEY_SPACE)
 	var jump_pressed := space_down and not _space_was_down
 	_space_was_down = space_down
 	# forgiving jump: a press just before landing still fires, and stepping off

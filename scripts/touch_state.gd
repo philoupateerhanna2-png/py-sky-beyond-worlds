@@ -1,5 +1,35 @@
 extends Node
-## Shared flag: is this run being driven by a touchscreen? The player reads it
-## to accept a drag as a look, and the touch layer sets it when it wakes up.
+## The thumb's hand on the game. The touch layer writes here; the player and the
+## weapon read here. Nothing is injected into the input queue, so the game's own
+## key handlers can never fire from a button press.
 
 var active := false
+var held := {}
+var trigger := false
+var suppress_look := false
+
+
+func reset() -> void:
+	held.clear()
+	trigger = false
+	suppress_look = false
+
+
+## A key is down if the keyboard says so or a thumb does.
+func down(code: int) -> bool:
+	return Input.is_key_pressed(code) or bool(held.get(code, false))
+
+
+func set_key(code: int, on: bool) -> void:
+	if on:
+		held[code] = true
+	else:
+		held.erase(code)
+
+
+## On a phone the trigger is the FIRE button and nothing else, so a tap on a
+## panel button never discharges the weapon.
+func fire() -> bool:
+	if active:
+		return trigger
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)

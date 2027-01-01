@@ -57,13 +57,13 @@ func _process(delta: float) -> void:
 
 	# a panel being open stops the drill too: E is not a mining key while the
 	# satchel or the chart has the screen
-	mine_step(delta, Input.is_key_pressed(KEY_E) and not _locked())
+	mine_step(delta, Touch.down(KEY_E) and not _locked())
 
-	var holding_trigger := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var holding_trigger := Touch.fire() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Touch.active)
 	if blaster != null and holding_trigger and not _locked():
 		if blaster.try_fire():
 			fire_cd = FIRE_COOLDOWN
-	if Input.is_key_pressed(KEY_R) and blaster != null and not _locked():
+	if Touch.down(KEY_R) and blaster != null and not _locked():
 		blaster.start_reload()
 
 

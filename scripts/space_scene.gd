@@ -357,7 +357,7 @@ func _fire(delta: float) -> void:
 	_fire_t = maxf(0.0, _fire_t - delta)
 	if not weapons_hot:
 		return
-	if _fire_t > 0.0 or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if _fire_t > 0.0 or not Touch.fire():
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return

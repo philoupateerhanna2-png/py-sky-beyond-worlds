@@ -415,7 +415,7 @@ func _landing_step(delta: float) -> void:
 func _flight_input(event: InputEvent) -> void:
 	if not flying:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and not Touch.suppress_look and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Touch.active):
 		if Controls.down("ship_freelook"):
 			# ALT: he looks around, the hull keeps its heading
 			_look_yaw = clampf(_look_yaw - event.relative.x * 0.0026, -1.5, 1.5)
