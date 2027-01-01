@@ -162,9 +162,9 @@ func _run() -> void:
 	check(main2.missions.index == 5, "carbon mining closes the fifth link", "index=%d" % main2.missions.index)
 	main2.missions.notify_hostile_killed()
 	check(main2.missions.progress == 1, "a kill counts on the cull link", "progress=%d" % main2.missions.progress)
-	for n in 10:
+	for n in 6:
 		main2.missions.notify_hostile_killed()
-	check(main2.missions.index == 6, "ten kills close the cull link", "index=%d" % main2.missions.index)
+	check(main2.missions.index == 6, "six kills close the cull link", "index=%d" % main2.missions.index)
 	main2.missions.notify_landed(4242)
 	check(main2.missions.current_id() == "longhaul", "seventh link is the long haul", main2.missions.current_id())
 

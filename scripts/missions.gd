@@ -67,7 +67,9 @@ const CHAIN := [
 		"kill": true,
 		"title": "Deep Cull",
 		"objective": "Put down more hostiles",
-		"target": 10,
+		# six, not ten: on a low-threat world only one or two hostiles are alive
+		# at a time, and a link that waits on a respawn timer is a dead end
+		"target": 6,
 		"reward": {"ferrite": 40, "cell": 2},
 		"reward_upgrade": "shield",
 		"reward_text": "40 Ferrite, 2 Cells, Shield Matrix +1",
