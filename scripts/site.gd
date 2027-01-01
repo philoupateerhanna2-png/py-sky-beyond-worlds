@@ -51,6 +51,24 @@ func _build(planet: PlanetParams, rng: RandomNumberGenerator) -> void:
 	# the floor pad it stands on
 	MeshKit.add(self, MeshKit.cyl(3.4, 3.6, 0.18, 20), dark, Vector3(0, 0.09, 0))
 
+	# a broken perimeter wall: the outpost reads as a ruin from any approach,
+	# not as a shed, because the wall is broken rather than whole
+	var wall_h := [1.15, 0.62, 1.4, 0.35, 1.0, 0.78]
+	for i in 6:
+		var a := TAU * float(i) / 6.0 + 0.32
+		var seg := MeshKit.add(self, MeshKit.rounded(Vector3(1.5, float(wall_h[i]), 0.22), 0.08), shell,
+			Vector3(cos(a) * 3.1, float(wall_h[i]) * 0.5, sin(a) * 3.1))
+		seg.rotation.y = -a + PI * 0.5
+		# a cap of trim on the two that are still standing tall
+		if float(wall_h[i]) > 1.1:
+			MeshKit.add(self, MeshKit.rounded(Vector3(1.55, 0.1, 0.3), 0.2), trim,
+				Vector3(cos(a) * 3.1, float(wall_h[i]) + 0.04, sin(a) * 3.1)).rotation.y = -a + PI * 0.5
+
+	# one slab that came down and stayed down
+	var fallen := MeshKit.add(self, MeshKit.rounded(Vector3(2.1, 0.22, 0.9), 0.1), dark, Vector3(-2.6, 0.24, 2.4))
+	fallen.rotation.y = 0.7
+	fallen.rotation.z = 0.12
+
 	# a dome that has lost a third of itself
 	var dome := MeshKit.add(self, MeshKit.cyl(2.5, 2.6, 2.2, 18), shell, Vector3(0, 1.28, 0))
 	dome.scale = Vector3(1.0, 1.0, 1.0)

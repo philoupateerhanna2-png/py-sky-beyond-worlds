@@ -608,6 +608,14 @@ func capture_view(view: String) -> void:
 			player.face(best - sp)
 			player.pitch = -0.05 if found else -0.12
 		return
+	if view == "contracts":
+		# the chain finished, the board built, and the HUD left running so the
+		# mission card can be judged where a player actually reads it
+		missions.index = MissionManager.CHAIN.size()
+		missions.progress = 0
+		missions.build_contracts()
+		missions.changed.emit()
+		return
 	if view == "chaindone":
 		missions.index = MissionManager.CHAIN.size()
 		missions.progress = 0
@@ -1415,7 +1423,23 @@ func _process(delta: float) -> void:
 				if child is WorldResource and String(child.kind) == want:
 					ore_d = minf(ore_d, player.global_position.distance_to(child.global_position))
 		mdist = -1.0 if ore_d > 1e8 else ore_d
-	hud.set_mission(missions.title(), missions.objective_text(), mdist, missions.fraction(), missions.reward_text())
+	if missions.done() and not missions.contracts.is_empty():
+		# with the chain finished the card used to read "all objectives complete"
+		# and a distance to the ship, which is a dead readout where the player's
+		# only guide should be. It now shows the first contract still open.
+		var open_c: Dictionary = {}
+		for c in missions.contracts:
+			if missions.contract_progress(c) < int(c["need"]):
+				open_c = c
+				break
+		if open_c.is_empty():
+			open_c = missions.contracts[0]
+		var frac := clampf(float(missions.contract_progress(open_c)) / float(int(open_c["need"])), 0.0, 1.0)
+		hud.set_mission("Standing contracts",
+			"%s   -   %d of 3 done" % [missions.contract_line(open_c), _contracts_done_count()],
+			-1.0, frac, String(open_c["reward_text"]))
+	else:
+		hud.set_mission(missions.title(), missions.objective_text(), mdist, missions.fraction(), missions.reward_text())
 	hud.set_exploration(float(world.mined.size()) / 30.0)
 	if audio != null:
 		audio.set_jet(player.jet_active)
@@ -1698,6 +1722,14 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 	# let the completion land, then say what the new link wants, once
 	await get_tree().create_timer(1.1).timeout
 	_announce_link()
+
+
+func _contracts_done_count() -> int:
+	var n := 0
+	for c in missions.contracts:
+		if missions.contract_progress(c) >= int(c["need"]):
+			n += 1
+	return n
 
 
 func _on_chain_complete() -> void:
