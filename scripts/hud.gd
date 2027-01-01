@@ -73,6 +73,7 @@ var reload_bar: ColorRect
 var reload_bg: ColorRect
 var reload_label: Label
 var death_overlay: ColorRect
+var death_foot: Label
 var death_label: Label
 var _hit_t := 0.0
 var _hit_lethal := false
@@ -465,6 +466,17 @@ func _build_tutorial() -> void:
 	cue_text.size = Vector2(1280, 28)
 	cue_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cue_text.visible = false
+	var cue_bg := StyleBoxFlat.new()
+	cue_bg.bg_color = Color(0.02, 0.04, 0.06, 0.55)
+	cue_bg.content_margin_left = 10.0
+	cue_bg.content_margin_right = 10.0
+	cue_bg.content_margin_top = 2.0
+	cue_bg.content_margin_bottom = 3.0
+	cue_bg.corner_radius_top_left = 4
+	cue_bg.corner_radius_top_right = 4
+	cue_bg.corner_radius_bottom_left = 4
+	cue_bg.corner_radius_bottom_right = 4
+	cue_text.add_theme_stylebox_override("normal", cue_bg)
 	root.add_child(cue_text)
 	cue_hint = _label("", 11, Color(0.82, 0.88, 0.94, 0.55))
 	cue_hint.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 0.7))
@@ -481,6 +493,13 @@ func show_tutorial(_index: int, _title: String, key: String, body: String, _tota
 		return
 	cue_key.text = key
 	cue_text.text = body
+	# the plate behind the line hugs the words instead of spanning the screen,
+	# so it reads as a label and not as a black band across the world
+	var f := cue_text.get_theme_font("font")
+	var fs := cue_text.get_theme_font_size("font_size")
+	var w := f.get_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 26.0
+	cue_text.size = Vector2(w, 30.0)
+	cue_text.position.x = (1280.0 - w) * 0.5
 	# said once, on the first moment, and never again
 	cue_hint.text = "BACKSPACE skips the teaching"
 	cue_hint.visible = _index == 0
@@ -778,8 +797,13 @@ func _build_center() -> void:
 	death_note.position = Vector2(0, 384)
 	death_note.size = Vector2(1280, 24)
 	death_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_foot = _label("", 13, Color(0.82, 0.88, 0.94, 0.62))
+	death_foot.position = Vector2(24, 700)
+	death_foot.size = Vector2(400, 20)
+	death_foot.visible = false
 	death_overlay.add_child(death_note)
 	death_overlay.add_child(death_label)
+	death_overlay.add_child(death_foot)
 
 	banner_label = _label("", 26, Color(1.0, 0.86, 0.4))
 	banner_label.position = Vector2(0, 250)
@@ -1066,14 +1090,27 @@ func on_player_died() -> void:
 	death_label.text = "SUIT INTEGRITY LOST"
 	# what a death costs, said once, while he is looking at the screen
 	death_note.text = "You keep your satchel, your builds and your place in the chain. You wake beside the ship with the shield at 35%."
+	if death_foot != null:
+		death_foot.text = "any key  wake up"
+		death_foot.visible = true
 	death_overlay.color = Color(0.08, 0.0, 0.0, 0.62)
+	# the readouts behind a dead suit say nothing useful and contradict the
+	# note: a full shield bar on a lost suit is a lie on screen
+	for c in [vitals_panel, mission_panel, planet_card, hotbar, weapon_panel, compass]:
+		if c != null:
+			c.modulate.a = 0.18
 
 
 func on_player_respawned(penalty: String) -> void:
 	death_label.text = ""
 	if death_note != null:
 		death_note.text = ""
+	if death_foot != null:
+		death_foot.visible = false
 	death_overlay.color = Color(0.08, 0.0, 0.0, 0.0)
+	for c in [vitals_panel, mission_panel, planet_card, hotbar, weapon_panel, compass]:
+		if c != null:
+			c.modulate.a = 1.0
 	toast(penalty)
 
 

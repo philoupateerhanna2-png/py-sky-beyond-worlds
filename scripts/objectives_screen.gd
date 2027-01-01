@@ -96,9 +96,9 @@ func refresh() -> void:
 	if missions.done():
 		_count.text = "all %d objectives cleared" % total
 	else:
-		_count.text = "objective %d of %d" % [mini(missions.index + 1, total), total]
+		_count.text = "OBJECTIVE %d OF %d" % [mini(missions.index + 1, total), total]
 	if missions.last_title != "":
-		_last.text = "LAST   %s  -  %s" % [missions.last_title, missions.last_reward]
+		_last.text = "LAST REWARD   %s  -  %s" % [missions.last_title, missions.last_reward]
 		_last.visible = true
 	else:
 		_last.visible = false
