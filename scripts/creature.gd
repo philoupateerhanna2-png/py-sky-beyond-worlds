@@ -251,8 +251,8 @@ func _threat_update(delta: float, dist: float, to_player: Vector3) -> void:
 				_enter(State.ALERT, 0.7)
 				_state_timer = 0.0
 				var synth := get_tree().get_first_node_in_group("audio")
-				if synth and synth.has_method("play"):
-					synth.play("growl", -6.0, randf_range(0.9, 1.1))
+				if synth and synth.has_method("play_at"):
+					synth.play_at("growl", global_position, -6.0, randf_range(0.9, 1.1))
 		State.ALERT:
 			_state_t -= delta
 			if _state_t <= 0.0:
@@ -271,8 +271,8 @@ func _threat_update(delta: float, dist: float, to_player: Vector3) -> void:
 				var flat := Vector3(to_player.x, 0, to_player.z).normalized()
 				_lunge = flat * 9.0
 				var synth := get_tree().get_first_node_in_group("audio")
-				if synth and synth.has_method("play"):
-					synth.play("swipe", -5.0, randf_range(0.9, 1.1))
+				if synth and synth.has_method("play_at"):
+					synth.play_at("swipe", global_position, -5.0, randf_range(0.9, 1.1))
 		State.STRIKE:
 			_state_t -= delta
 			if not _struck and dist < 3.6 * size:

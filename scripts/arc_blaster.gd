@@ -350,14 +350,14 @@ func _impact(col, pos: Vector3, normal: Vector3, dir: Vector3) -> void:
 			kills += 1
 		hit_marker.emit(lethal)
 		if audio:
-			audio.play("hit", -9.0, randf_range(1.15, 1.35))
+			audio.play_at("hit", pos, -9.0, randf_range(1.15, 1.35))
 	else:
 		var tint := Color(1.0, 0.72, 0.35)
 		if world != null and world.planet != null:
 			tint = Color(1.0, 0.72, 0.35).lerp(world.planet.rock, 0.35)
 		CombatFX.rock_hit(root, pos, normal, tint)
 		if audio:
-			audio.play("impact", -13.0, randf_range(0.9, 1.2))
+			audio.play_at("impact", pos, -13.0, randf_range(0.9, 1.2))
 
 
 func clear_bolts() -> void:

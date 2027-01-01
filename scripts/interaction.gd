@@ -92,7 +92,7 @@ func mine_step(delta: float, holding: bool) -> void:
 		if _tick > 0.22:
 			_tick = 0.0
 			if audio:
-				audio.play("mine", -14.0, randf_range(0.9, 1.15))
+				audio.play_at("mine_break", target.global_position if target != null else player.global_position, -12.0, randf_range(0.9, 1.15))
 			# chips and dust off the face while he works it
 			if target != null and is_instance_valid(target) and world != null:
 				CombatFX.rock_hit(world, target.global_position + Vector3(0, 0.75, 0), Vector3.UP)
@@ -200,6 +200,6 @@ func _collect() -> void:
 	mine_progress = 0.0
 	inventory.add(kind, amount)
 	if audio:
-		audio.play("pickup", -8.0, 1.0)
+		audio.play("pickup_clink", -8.0, 1.0)
 	if player:
 		player.toast.emit("+%d %s" % [amount, inventory.label_for(kind)])

@@ -19,6 +19,9 @@ func save_game(main) -> bool:
 		"planet": main.world.planet.planet_name,
 		"biome": main.world.planet.biome,
 		"quality": main.settings.quality,
+		"music_volume": main.settings.music_volume,
+		"sfx_volume": main.settings.sfx_volume,
+		"ambience_volume": main.settings.ambience_volume,
 		"position": [main.player.global_position.x, main.player.global_position.y, main.player.global_position.z],
 		"health": main.player.health,
 		"fuel": main.player.fuel,
@@ -66,6 +69,11 @@ func load_game(main) -> bool:
 	main.seed_value = int(data.get("seed", main.seed_value))
 	main._course = int(data.get("course", main._course))
 	main.settings.set_quality(int(data.get("quality", 1)))
+	main.settings.music_volume = clampf(float(data.get("music_volume", main.settings.music_volume)), 0.0, 1.0)
+	main.settings.sfx_volume = clampf(float(data.get("sfx_volume", main.settings.sfx_volume)), 0.0, 1.0)
+	main.settings.ambience_volume = clampf(float(data.get("ambience_volume", main.settings.ambience_volume)), 0.0, 1.0)
+	if main.audio != null:
+		main.audio.apply_volumes()
 	main.rebuild_world(main.seed_value)
 	main.visited.clear()
 	var visited_list = data.get("visited", [])

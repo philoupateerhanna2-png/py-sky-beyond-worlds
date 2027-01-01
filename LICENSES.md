@@ -49,8 +49,39 @@ Considered and not used: PaintedMetal001 (orange), PaintedMetal002 (blue),
 PaintedMetal006 (heavy rust), Foil002 (flat cream, no detail worth the cost).
 Foil002 is downloaded in the working set only; it is not in this repo.
 
+## Audio (real recordings, replacing the synthesised bank)
+
+Every file below is CC0 1.0 Universal (public domain dedication) from
+OpenGameArt.org. CC0 permits commercial use in a released game and needs no
+attribution; the author is named anyway. Licence text:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+| Folder / file prefix | What it is | OpenGameArt entry | Author |
+|---|---|---|---|
+| steps/ (gravel, stone, wood, leaves, mud) | footfalls on five surfaces | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | tinyworlds |
+| digital/ (laser, powerUp, phaserUp, threeTone, zap) | sci-fi weapon and reward cues | https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc | kenney |
+| ui/ (click, rollover, switch) | interface clicks and switches | https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks | kenney |
+| breaking/ (bfh1_breaking, bfh1_falling) | rock break, debris fall, impact | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck |
+| metal/ (clink, bing, bong) | metal impacts and clinks | https://opengameart.org/content/metal-impact-sounds | bmaczero |
+| amb/ocean_*.flac | shore break and wash | https://opengameart.org/content/beach-ocean-waves | qubodup |
+| amb/wind_amb.ogg | wind bed, 170 s | https://opengameart.org/content/windy-ambient-noise | some-weirdo |
+| ship/engine_*.wav | engine loops | https://opengameart.org/content/racing-car-engine-sound-loops | domasx2 |
+| creature/monster.*.ogg | creature growls | https://opengameart.org/content/16-monster-growls | starninjas |
+| music/ObservingTheStar.ogg | music bed, 2:14 | https://opengameart.org/content/another-space-background-track | yd |
+| music/Spacearray.ogg | music bed, 1:44 | https://opengameart.org/content/deep-space-array | tozan |
+
+Files are re-encoded to Ogg Vorbis at 44.1 kHz for the game and normalised to
+-1 dBFS peak. The re-encode is a format change only; the source is CC0 so the
+derivative is CC0.
+
+Nothing in this folder was bought. Nothing with an unclear licence was used:
+packs whose terms only allow "non-commercial" use, or that restrict standalone
+redistribution without an explicit game-use grant, were left out.
+
 ## Everything else
-Terrain meshes, props, creatures, the astronaut, the ship, the sky shader and all
-sound are generated procedurally in this project. No third-party meshes, sounds
-or fonts are included. tools/design_turnaround.gd is the design-pass renderer
+Terrain meshes, props, creatures, the astronaut, the ship and the sky shader are
+generated procedurally in this project. The sound bank is being moved from
+synthesised waveforms to the CC0 recordings listed above; until that is finished
+the game still plays the synthesised bank. No third-party meshes or fonts are
+included. tools/design_turnaround.gd is the design-pass renderer
 that photographs the two models on a plain studio floor.

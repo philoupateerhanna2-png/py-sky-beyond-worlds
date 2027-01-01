@@ -1229,8 +1229,12 @@ func refresh_settings(settings: GameSettings) -> void:
 		_row(settings_box, i + 1, String(GameSettings.LEVELS[i]), "quality preset", "ACTIVE" if on else "", on)
 	_row(settings_box, 4, "Resolution", "render scale", "%d%%" % int(settings.resolution_scale * 100.0), false)
 	_row(settings_box, 5, "Particles", "effect density", "%d%%" % int(settings.particle_scale * 100.0), false)
+	_add_line(settings_box, "Audio:", Color(0.8, 0.88, 0.95))
+	_row(settings_box, 6, "Music", "level", "%d%%" % int(settings.music_volume * 100.0), false)
+	_row(settings_box, 7, "Effects", "level", "%d%%" % int(settings.sfx_volume * 100.0), false)
+	_row(settings_box, 8, "Ambience", "level", "%d%%" % int(settings.ambience_volume * 100.0), false)
 	# the screen says how to change what it is showing, like the other screens do
-	_add_line(settings_box, "1-3 preset   4 resolution   5 particles   P to close", Color(0.55, 0.68, 0.8))
+	_add_line(settings_box, "1-3 preset   4 resolution   5 particles   6-8 audio   P to close", Color(0.55, 0.68, 0.8))
 
 
 func show_panel(name: String, on: bool) -> void:

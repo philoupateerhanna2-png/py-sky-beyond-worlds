@@ -136,7 +136,10 @@ func _ready() -> void:
 	settings.apply(get_viewport(), world, player)
 	interactor.setup(player, world, inventory, audio)
 
+	audio.setup(settings)
 	audio.start_ambient()
+	# one bed for the whole run: a link completing must not restart the music
+	audio.start_music("music_a")
 
 	star_map = StarMap.new()
 	star_map.name = "StarMap"
@@ -1462,6 +1465,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _number(i: int) -> void:
+	if hud.is_open("settings") and i >= 5 and i <= 7:
+		var kind: String = ["music", "sfx", "amb"][i - 5]
+		settings.step_volume(kind)
+		audio.apply_volumes()
+		hud.refresh_settings(settings)
+		audio.play("ui_confirm", -10.0, 1.0)
+		return
 	if hud.is_open("craft"):
 		if crafting.craft(i, inventory, player):
 			audio.play("ui", -9.0, 1.2)
@@ -1574,7 +1584,7 @@ func _on_gained(id: String, amount: int) -> void:
 
 func _on_step(loud: bool) -> void:
 	if audio != null:
-		audio.play("footstep", -13.0 if loud else -16.0, randf_range(0.92, 1.08))
+		audio.play_step(-13.0 if loud else -16.0)
 
 
 ## The link that just began, said once, in the world. The teaching keeps its

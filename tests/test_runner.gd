@@ -195,7 +195,7 @@ func _run() -> void:
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
 	# ---- landing and takeoff get their own beat --------------------------
-	check(main2.audio._streams.has("land") and main2.audio._streams.has("lift"), "the bank carries a landing and a lift cue")
+	check(main2.audio.has_stream("land_thump") and main2.audio.has_stream("engine_loop"), "the bank carries a landing and a lift cue")
 	main2._on_ship_landed(main2.player.global_position)
 	await _frames(1)
 	check(main2.hud.banner_label.text == "TOUCHDOWN", "a landing says so", main2.hud.banner_label.text)
@@ -858,7 +858,42 @@ func _run() -> void:
 
 
 	# ---- audio -----------------------------------------------------------
-	check(main2.audio.has_stream("footstep") and main2.audio.has_stream("amb_volcanic") == false, "sound bank built")
+	check(main2.audio.has_stream("step_gravel") and main2.audio.has_stream("music_a"),
+		"the real sound bank is loaded")
+	check(main2.audio.has_stream("footstep") and not main2.audio.has_stream("amb_volcanic"),
+		"old cue names still resolve, dead ones do not")
+	check(AudioServer.get_bus_index("Music") != -1 and AudioServer.get_bus_index("SFX") != -1
+		and AudioServer.get_bus_index("Ambience") != -1, "music, effects and ambience have their own buses")
+	# the mix: three levels, independent, and they survive a save
+	main2.settings.music_volume = 0.3
+	main2.settings.sfx_volume = 0.9
+	main2.settings.ambience_volume = 0.5
+	main2.audio.apply_volumes()
+	var mus_db: float = AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))
+	var sfx_db: float = AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX"))
+	check(mus_db < sfx_db, "music sits under the effects", "%.1f vs %.1f dB" % [mus_db, sfx_db])
+	main2.saves.save_game(main2)
+	main2.settings.music_volume = 1.0
+	main2.settings.sfx_volume = 1.0
+	main2.settings.ambience_volume = 1.0
+	main2.saves.load_game(main2)
+	check(absf(main2.settings.music_volume - 0.3) < 0.01 and absf(main2.settings.ambience_volume - 0.5) < 0.01,
+		"the three levels survive a reload", "music %.2f amb %.2f" % [main2.settings.music_volume, main2.settings.ambience_volume])
+	check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) - mus_db) < 0.6,
+		"the reloaded level is applied to the bus", "%.1f dB" % AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")))
+	# footsteps vary and never repeat back to back
+	main2.audio.set_biome_ambience("verdant")
+	var picks: Array[String] = []
+	for i in 12:
+		main2.audio.play_step(-14.0)
+		picks.append(main2.audio._recent_steps[main2.audio._recent_steps.size() - 1])
+	var repeats := 0
+	for i in range(1, picks.size()):
+		if picks[i] == picks[i - 1]:
+			repeats += 1
+	check(repeats == 0, "a footfall never repeats the sample before it", "12 steps, %d repeats" % repeats)
+	check(main2.audio._surface.size() > 1, "the ground he walks on picks the footfall set", str(main2.audio._surface))
+	check(main2.audio._music.playing, "music is running and is not restarted by anything on this path")
 
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
