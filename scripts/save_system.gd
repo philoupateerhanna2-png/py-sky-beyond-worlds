@@ -27,6 +27,7 @@ func save_game(main) -> bool:
 		"missions": main.missions.to_dict(),
 		"upgrades": main.upgrades.to_dict(),
 		"visited": main.visited.keys(),
+		"deaths": main.deaths,
 		"saved_at": Time.get_datetime_string_from_system(),
 	}
 	# the ship and a built beacon are things the player left somewhere, so they
@@ -81,6 +82,8 @@ func load_game(main) -> bool:
 	main.inventory.from_dict(data.get("inventory", {}))
 	if data.has("missions"):
 		main.missions.from_dict(data["missions"])
+	# how many suits he has lost is part of the run, not of the moment
+	main.deaths = int(data.get("deaths", 0))
 	if data.has("upgrades"):
 		main.upgrades.from_dict(data["upgrades"])
 		main.upgrades.apply(main.player, main.player.blaster)

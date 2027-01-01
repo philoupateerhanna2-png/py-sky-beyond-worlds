@@ -9,6 +9,10 @@ const CYAN := Color(0.38, 0.86, 1.0)
 
 ## What the game wants to say about saving, set before the menu is added.
 var note := ""
+## Where the run is: the world and the link he is on.
+var where := ""
+## What a death costs him, kept as a standing fact.
+var cost := ""
 
 
 func _ready() -> void:
@@ -62,13 +66,34 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: chosen.emit(action))
 		box.add_child(b)
 	(box.get_child(0) as Button).grab_focus.call_deferred()
+	# the run, as facts. Six actions and no state made this a place to leave
+	# from; a line saying where he is makes it a place to check.
+	if where != "":
+		var fact_rule := ColorRect.new()
+		fact_rule.color = Color(CYAN, 0.25)
+		fact_rule.position = Vector2(82, 528)
+		fact_rule.size = Vector2(320, 1)
+		root.add_child(fact_rule)
+		var where_line := Label.new()
+		where_line.text = where
+		where_line.position = Vector2(80, 542)
+		where_line.add_theme_font_size_override("font_size", 14)
+		where_line.add_theme_color_override("font_color", Color(0.88, 0.95, 1.0, 0.95))
+		root.add_child(where_line)
 	if note != "":
 		var save_line := Label.new()
 		save_line.text = note
-		save_line.position = Vector2(80, 630)
+		save_line.position = Vector2(80, 570)
 		save_line.add_theme_font_size_override("font_size", 12)
 		save_line.add_theme_color_override("font_color", Color(0.55, 0.68, 0.78))
 		root.add_child(save_line)
+	if cost != "":
+		var cost_line := Label.new()
+		cost_line.text = cost
+		cost_line.position = Vector2(80, 594)
+		cost_line.add_theme_font_size_override("font_size", 12)
+		cost_line.add_theme_color_override("font_color", Color(0.55, 0.68, 0.78))
+		root.add_child(cost_line)
 	var hint := Label.new()
 	hint.text = "esc  resume"
 	hint.position = Vector2(80, 660)

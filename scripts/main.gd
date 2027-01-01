@@ -36,6 +36,9 @@ var _hud_flight := false
 ## True while the game is handing out a reward or a kill drop: those add to the
 ## satchel but they are not mining, so they must not advance a mining objective.
 var _quiet_gain := false
+## Suits lost so far. Written to the save, so the pause screen can still say
+## what a death cost him after the game has been closed and opened again.
+var deaths := 0
 var _saved_env: Environment
 
 var seed_value := 0
@@ -128,6 +131,7 @@ func _ready() -> void:
 	player.damaged.connect(_cap_on_damaged)
 	player.died.connect(hud.on_player_died)
 	player.respawned.connect(hud.on_player_respawned)
+	player.respawned.connect(_on_player_respawned)
 	settings.set_quality(1)
 	settings.apply(get_viewport(), world, player)
 	interactor.setup(player, world, inventory, audio)
@@ -181,6 +185,36 @@ func save_note() -> String:
 	elif secs >= 45:
 		when = "a minute ago"
 	return "Autosave on  -  saved %s" % when
+
+
+## A suit lost is a fact about the run, so it is counted and written down
+## rather than only said once over the body.
+func _on_player_respawned(_penalty: String) -> void:
+	deaths += 1
+	_autosave()
+
+
+## Where the run is, in one line, for the pause screen. The world he is
+## standing on and the link he is on, since that is what he would ask.
+func run_facts() -> String:
+	if world == null or missions == null:
+		return ""
+	var here := world.planet.planet_name.to_upper()
+	var total := MissionManager.CHAIN.size()
+	if missions.done():
+		return "%s  -  chain complete, %d links cleared" % [here, total]
+	return "%s  -  link %d of %d: %s" % [here, mini(missions.index + 1, total), total, missions.title()]
+
+
+## What a death costs, as a standing fact rather than a flash on the screen:
+## the same sentence the death screen gives, kept where he can check it.
+func death_line() -> String:
+	var keeps := "you keep your satchel, your builds and your place in the chain"
+	if deaths <= 0:
+		return "No suit lost yet  -  going down costs the walk back and nothing else"
+	if deaths == 1:
+		return "Suit lost once  -  %s" % keeps
+	return "Suit lost %d times  -  %s" % [deaths, keeps]
 
 
 ## The line under the title screen: where the save he would continue from is.
@@ -480,6 +514,16 @@ func capture_view(view: String) -> void:
 	if view == "death":
 		# the death screen as he sees it, over the world he just lost
 		hud.on_player_died()
+		return
+	if view == "pausedead":
+		# the pause screen after a few lost suits: counted, written to the file,
+		# then read back out of it, so the frame shows what survives a reload
+		deaths = 3
+		saves.save_game(self)
+		deaths = 0
+		deaths = int(saves.read_save().get("deaths", 0))
+		_last_save_msec = Time.get_ticks_msec()
+		open_pause()
 		return
 	if view == "objectives":
 		# show the card the way it reads one link in: the first link cleared,
@@ -919,6 +963,8 @@ func open_pause() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "Pause"
 	pause_menu.note = save_note()
+	pause_menu.where = run_facts()
+	pause_menu.cost = death_line()
 	add_child(pause_menu)
 	pause_menu.chosen.connect(_on_pause)
 	_set_world_active(false)

@@ -785,6 +785,40 @@ func _run() -> void:
 	check(reloaded and main2.ship.global_position.distance_to(parked_at) < 15.0,
 		"save keeps the parked ship where it was left", "%.1f m off" % main2.ship.global_position.distance_to(parked_at))
 
+	# ---- the pause screen says where the run is ---------------------------
+	main2.missions.index = 2
+	main2.missions.progress = 1
+	main2.missions.changed.emit()
+	var facts: String = main2.run_facts()
+	check(facts.begins_with(main2.world.planet.planet_name.to_upper()),
+		"the pause line opens with the world he is on", facts)
+	check(facts.contains("link 3 of 7") and facts.contains(main2.missions.title()),
+		"the pause line names the link he is on", facts)
+	main2.open_pause()
+	await _frames(4)
+	check(main2.pause_menu != null and main2.pause_menu.where == facts,
+		"the pause menu shows the run facts", main2.pause_menu.where if main2.pause_menu else "")
+	check(main2.pause_menu != null and main2.pause_menu.cost.contains("No suit lost yet"),
+		"the pause menu says what a death costs before any death", main2.pause_menu.cost if main2.pause_menu else "")
+	main2.close_pause()
+	await _frames(2)
+	check(main2.pause_menu == null, "the pause menu closes")
+
+	# ---- a lost suit is part of the run, and survives a reload ------------
+	main2.deaths = 0
+	main2.player.respawn()
+	await _frames(4)
+	check(main2.deaths == 1, "a lost suit is counted", "deaths=%d" % main2.deaths)
+	check(main2.death_line().contains("Suit lost once"), "one loss reads as one loss", main2.death_line())
+	main2.deaths = 3
+	main2.saves.save_game(main2)
+	main2.deaths = 0
+	var back: bool = main2.saves.load_game(main2)
+	check(back and main2.deaths == 3, "the number of lost suits survives a reload", "deaths=%d" % main2.deaths)
+	check(main2.death_line().contains("3 times"),
+		"the pause line still says what a death cost after a reload", main2.death_line())
+	main2.deaths = 0
+
 	# ---- air -------------------------------------------------------------
 	check(main2.player.air_supplied == main2.world.planet.atmosphere.to_lower().begins_with("breathable"),
 		"the suit reads the sky it is standing under", "%s" % main2.world.planet.atmosphere)
