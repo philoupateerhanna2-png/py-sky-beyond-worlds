@@ -194,6 +194,16 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- a new link arrives with its own cue -----------------------------
+	check(main2.audio._streams.has("link"), "the sound bank carries a link cue")
+	main2.missions.index = 2
+	main2.missions.progress = 0
+	main2._announce_link()
+	await _frames(2)
+	check(main2.hud.cue_text.text == main2.missions.hint(), "the link cue lands with the line", main2.hud.cue_text.text)
+	main2.hud.hide_tutorial()
+	await _frames(2)
+
 	# ---- the title screen carries no build note --------------------------
 	main2.open_menu()
 	await _frames(3)

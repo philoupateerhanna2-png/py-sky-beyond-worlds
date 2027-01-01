@@ -1511,6 +1511,9 @@ func _announce_link() -> void:
 	var hint := missions.hint()
 	if hint == "":
 		return
+	# the plan changing gets its own weight: a soft rising cue under the line
+	if audio != null:
+		audio.play("link", -10.0, 1.0)
 	hud.say_once(hint)
 
 

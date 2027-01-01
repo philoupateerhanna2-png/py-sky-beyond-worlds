@@ -164,6 +164,7 @@ func _build() -> void:
 	_streams["creature"] = _wav(_gen_creature(), false)
 	_streams["ship"] = _wav(_gen_ship(4.0), true)
 	_streams["ui"] = _wav(_gen_ui(), false)
+	_streams["link"] = _wav(_gen_link(), false)
 	_streams["hit"] = _wav(_gen_hit(), false)
 	_streams["blaster"] = _wav(_gen_blaster(), false)
 	_streams["reload"] = _wav(_gen_reload(), false)
@@ -429,6 +430,21 @@ func _gen_ship(dur: float) -> PackedFloat32Array:
 		var hum := sin(TAU * 42.0 * t) * 0.25 + sin(TAU * 84.0 * t) * 0.1
 		var edge: float = min(float(i), float(n - 1 - i)) / (0.2 * RATE)
 		a[i] = (hum + lp * 3.0) * clamp(edge, 0.0, 1.0)
+	return a
+
+
+## The plan changing: two soft notes rising, longer and lower than a pickup so
+## it reads as the game turning a page rather than another item in the satchel.
+func _gen_link() -> PackedFloat32Array:
+	var n := int(0.62 * RATE)
+	var a := PackedFloat32Array()
+	a.resize(n)
+	for i in n:
+		var t := float(i) / float(RATE)
+		var f := 523.25 if t < 0.20 else 783.99
+		var attack := minf(1.0, t / 0.03)
+		var env := exp(-t * 4.2) * attack
+		a[i] = (sin(TAU * f * t) * 0.36 + sin(TAU * f * 2.0 * t) * 0.08) * env
 	return a
 
 
