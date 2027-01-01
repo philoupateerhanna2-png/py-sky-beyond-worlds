@@ -699,6 +699,8 @@ func capture_view(view: String) -> void:
 			ship.set("_throttle", 0.8)
 			ship.velocity = Vector3(0, 0, -60.0)
 			_on_ship_cine_end()
+			# hold the throttle key so the instrument reads what a pilot sees
+			Input.action_press("ship_throttle_up")
 		"climb":
 			board_ship()
 			var cp := player.global_position + Vector3(0, 0, -260.0)
@@ -1171,8 +1173,10 @@ func _process(delta: float) -> void:
 	hud.set_prompt(prompt)
 	if flying and ship != null and is_instance_valid(ship):
 		hud.set_ship_mode(ship.mode_name, _ship_legend(ship.mode_name))
+		hud.set_flight_state(true, ship.throttle_level(), ship.gear_down, ship.shields_up)
 	else:
 		hud.set_ship_mode("", "")
+		hud.set_flight_state(false)
 	hud.set_mine(interactor.mine_progress if interactor else 0.0)
 	var fwd := -player.camera.global_transform.basis.z
 	var heading := rad_to_deg(atan2(fwd.x, -fwd.z))

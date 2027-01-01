@@ -1,5 +1,9 @@
-# Godot's import cache and exported builds are not source
+# Godot 4 import cache and editor state
 .godot/
+
+# Build output
 build/
-*.tmp
+
+# OS clutter
 .DS_Store
+Thumbs.db

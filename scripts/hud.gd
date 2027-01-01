@@ -40,6 +40,10 @@ var weapon_panel: Panel
 var ship_panel: Panel
 var ship_shield_fill: ColorRect
 var ship_hull_fill: ColorRect
+var flight_panel: Panel
+var flight_throttle_fill: ColorRect
+var flight_shield_value: Label
+var flight_gear_value: Label
 var ship_target: Label
 # One timing language for every animated thing on this screen: short, small,
 # no bounce, so the whole interface feels made by one hand.
@@ -115,6 +119,7 @@ func _ready() -> void:
 	_build_hotbar()
 	_build_weapon()
 	_build_ship_panel()
+	_build_flight_panel()
 	_build_tutorial()
 	_build_center()
 	_build_panels()
@@ -577,8 +582,83 @@ func _build_ship_panel() -> void:
 	vb.add_child(ship_target)
 
 
+## In the air the seat answers three questions: how open the throttle is,
+## whether the legs are down, and whether the shield is up. The key legend that
+## used to sit under the mode word lives on the Controls screen, where it
+## already was.
+func _build_flight_panel() -> void:
+	flight_panel = Panel.new()
+	flight_panel.add_theme_stylebox_override("panel", _style(0.9, 6))
+	flight_panel.position = Vector2(22, 500)
+	flight_panel.size = Vector2(300, 100)
+	flight_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flight_panel.visible = false
+	root.add_child(flight_panel)
+	flight_panel.add_child(HudArt.make("brackets", ACCENT, Vector2(300, 100)))
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(12, 10)
+	vb.size = Vector2(276, 80)
+	vb.add_theme_constant_override("separation", 8)
+	flight_panel.add_child(vb)
+	flight_throttle_fill = _flight_bar(vb, "THROTTLE", Color(0.5, 0.92, 0.7))
+	flight_gear_value = _flight_row(vb, "GEAR")
+	flight_shield_value = _flight_row(vb, "SHIELDS")
+
+
+## One labelled bar in the flight panel; the fill is what moves.
+func _flight_bar(parent: Control, name: String, color: Color) -> ColorRect:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var l := _label(name, 10, DIM)
+	l.custom_minimum_size = Vector2(66, 0)
+	row.add_child(l)
+	var track := Panel.new()
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.1, 0.14, 0.18, 0.9)
+	tsb.set_corner_radius_all(3)
+	track.add_theme_stylebox_override("panel", tsb)
+	track.custom_minimum_size = Vector2(150, 9)
+	row.add_child(track)
+	var fill := ColorRect.new()
+	fill.color = color
+	fill.position = Vector2(1, 1)
+	fill.size = Vector2(148, 7)
+	track.add_child(fill)
+	return fill
+
+
+## One labelled word in the flight panel: a state, not a key.
+func _flight_row(parent: Control, name: String) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var l := _label(name, 10, DIM)
+	l.custom_minimum_size = Vector2(66, 0)
+	row.add_child(l)
+	var v := _label("", 11, TEXT)
+	row.add_child(v)
+	return v
+
+
+## Called every frame while he is in the seat.
+func set_flight_state(on: bool, throttle: float = 0.0, gear_down: bool = true, shields_up: bool = true) -> void:
+	if flight_panel == null:
+		return
+	flight_panel.visible = on
+	if not on:
+		return
+	flight_throttle_fill.size.x = 148.0 * clampf(throttle, 0.0, 1.0)
+	flight_gear_value.text = "DOWN" if gear_down else "UP"
+	flight_gear_value.add_theme_color_override("font_color", DIM if gear_down else ACCENT)
+	flight_shield_value.text = "UP" if shields_up else "DOWN"
+	flight_shield_value.add_theme_color_override("font_color", ACCENT if shields_up else Color(0.95, 0.6, 0.45))
+
+
 func set_space_mode(on: bool) -> void:
 	ship_panel.visible = on
+	if flight_panel != null and on:
+		flight_panel.visible = false
 	weapon_panel.visible = not on
 	planet_card.visible = not on
 	hotbar.visible = not on
@@ -602,6 +682,8 @@ func set_cockpit_mode(on: bool) -> void:
 	mission_panel.visible = not on
 	compass.visible = true
 	ship_panel.visible = false
+	if flight_panel != null and not on:
+		flight_panel.visible = false
 
 
 ## Touch layout: the stick needs the bottom-left corner, and the planet card is

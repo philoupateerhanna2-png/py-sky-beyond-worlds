@@ -194,6 +194,21 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- the seat shows state, not the key legend ------------------------
+	main2.hud.set_flight_state(true, 0.5, true, true)
+	# on foot the frame loop puts the panel away again, so read it as the seat
+	# would: straight after the call, before the next frame runs
+	check(main2.hud.flight_panel.visible, "the flight panel shows in the seat")
+	check(absf(main2.hud.flight_throttle_fill.size.x - 74.0) < 0.6, "the throttle bar follows the throttle", str(main2.hud.flight_throttle_fill.size.x))
+	check(main2.hud.flight_gear_value.text == "DOWN" and main2.hud.flight_shield_value.text == "UP", "gear and shields read their state", main2.hud.flight_gear_value.text)
+	main2.hud.set_flight_state(true, 1.0, false, false)
+	await _frames(1)
+	check(main2.hud.flight_gear_value.text == "UP" and main2.hud.flight_shield_value.text == "DOWN", "gear and shields follow their state", main2.hud.flight_gear_value.text)
+	check(absf(main2.hud.flight_throttle_fill.size.x - 148.0) < 0.6, "full throttle fills the bar", str(main2.hud.flight_throttle_fill.size.x))
+	main2.hud.set_flight_state(false)
+	await _frames(1)
+	check(not main2.hud.flight_panel.visible, "the flight panel leaves on foot")
+
 	# ---- a link that begins says what it wants, once ---------------------
 	main2.missions.index = 1
 	main2.missions.progress = 0

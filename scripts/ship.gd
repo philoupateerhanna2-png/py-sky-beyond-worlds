@@ -46,6 +46,10 @@ var landed_height := 0.0
 # takeoff cinematic: the hull spools on the ground, rises past a low camera,
 # then hands the view back to the chase camera
 var gear_down := true
+
+## What the seat hands the instruments: how far the throttle is open.
+func throttle_level() -> float:
+	return clampf(_throttle, 0.0, 1.0)
 var lights_on := false
 var shields_up := true
 var weapons_hot := false
