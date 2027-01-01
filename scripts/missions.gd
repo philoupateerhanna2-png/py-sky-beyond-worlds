@@ -100,6 +100,13 @@ var beacon_built := false
 ## pushes it out by one, so the pylon pays off in information, not only in XP.
 var chart_range := 4
 var beacon_reached := false
+## Lifetime counters. They only ever go up, and the contract board reads them
+## instead of inventing a second set of numbers to track.
+var total_mined := {}
+var total_kills := 0
+var total_beacons := 0
+var contract_round := 0
+var contracts: Array = []
 
 
 func current() -> Dictionary:
@@ -180,6 +187,7 @@ func _seed_progress() -> int:
 
 
 func notify_mined(id: String, amount: int) -> void:
+	total_mined[id] = int(total_mined.get(id, 0)) + amount
 	if String(current().get("ore", "")) == id:
 		_add(amount)
 
@@ -194,6 +202,7 @@ func notify_beacon_reached() -> void:
 	# every pylon he walks to widens the chart, not only the first one
 	if chart_range < 11:
 		chart_range += 1
+	total_beacons += 1
 	if beacon_reached:
 		return
 	beacon_reached = true
@@ -202,6 +211,7 @@ func notify_beacon_reached() -> void:
 
 
 func notify_hostile_killed() -> void:
+	total_kills += 1
 	if bool(current().get("kill", false)):
 		_add(1)
 
@@ -214,6 +224,85 @@ func notify_landed(seed_no: int) -> void:
 		changed.emit()
 		if progress >= int(current()["target"]):
 			_finish()
+
+
+## --- the contract board -------------------------------------------------
+## After the seven links the board takes over: three standing contracts drawn
+## from the counters that already exist, so nothing new has to be tracked.
+
+const CONTRACT_POOL := [
+	{"kind": "ore", "key": "ferrite", "verb": "Mine ferrite", "base": 30, "reward": {"plating": 1}},
+	{"kind": "ore", "key": "carbon", "verb": "Mine carbon", "base": 24, "reward": {"cell": 1}},
+	{"kind": "ore", "key": "sodium", "verb": "Mine sodium", "base": 18, "reward": {"cell": 1}},
+	{"kind": "kill", "key": "", "verb": "Put down hostiles", "base": 4, "reward": {"ferrite": 25}},
+	{"kind": "beacon", "key": "", "verb": "Reach signal beacons", "base": 2, "reward": {"sodium": 20}},
+	{"kind": "worlds", "key": "", "verb": "Land on worlds", "base": 3, "reward": {"carbon": 20}},
+]
+
+
+func build_contracts() -> void:
+	contracts.clear()
+	var n := CONTRACT_POOL.size()
+	for i in 3:
+		var t: Dictionary = CONTRACT_POOL[(contract_round * 3 + i) % n]
+		var need := int(t["base"]) * (contract_round + 1)
+		contracts.append({
+			"title": String(t["verb"]),
+			"kind": String(t["kind"]),
+			"key": String(t["key"]),
+			"need": need,
+			"reward": t["reward"].duplicate(),
+			"reward_text": _contract_reward_text(t["reward"]),
+		})
+	changed.emit()
+
+
+func _contract_reward_text(reward: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k in reward.keys():
+		parts.append("%d %s" % [int(reward[k]), String(k).capitalize()])
+	return ", ".join(parts)
+
+
+func contract_progress(c: Dictionary) -> int:
+	match String(c["kind"]):
+		"ore":
+			return mini(int(c["need"]), int(total_mined.get(String(c["key"]), 0)))
+		"kill":
+			return mini(int(c["need"]), total_kills)
+		"beacon":
+			return mini(int(c["need"]), total_beacons)
+		"worlds":
+			return mini(int(c["need"]), visited.size())
+	return 0
+
+
+func contract_line(c: Dictionary) -> String:
+	return "%s   %d/%d" % [String(c["title"]), contract_progress(c), int(c["need"])]
+
+
+func contracts_ready() -> bool:
+	if contracts.is_empty():
+		return false
+	for c in contracts:
+		if contract_progress(c) < int(c["need"]):
+			return false
+	return true
+
+
+## The board pays out and turns over. Returns the reward to hand over, or {}.
+func settle_contracts() -> Dictionary:
+	if not contracts_ready():
+		return {}
+	var paid := {}
+	for c in contracts:
+		var r: Dictionary = c["reward"]
+		for k in r.keys():
+			paid[k] = int(paid.get(k, 0)) + int(r[k])
+	contract_round += 1
+	build_contracts()
+	changed.emit()
+	return paid
 
 
 func reset() -> void:
@@ -233,6 +322,10 @@ func to_dict() -> Dictionary:
 		"beacon_built": beacon_built,
 		"beacon_reached": beacon_reached,
 		"chart_range": chart_range,
+		"total_mined": total_mined,
+		"total_kills": total_kills,
+		"total_beacons": total_beacons,
+		"contract_round": contract_round,
 	}
 
 
@@ -245,4 +338,13 @@ func from_dict(d: Dictionary) -> void:
 	beacon_built = bool(d.get("beacon_built", false))
 	beacon_reached = bool(d.get("beacon_reached", false))
 	chart_range = clampi(int(d.get("chart_range", 4)), 4, 11)
+	total_mined.clear()
+	var tm: Dictionary = d.get("total_mined", {})
+	for k in tm.keys():
+		total_mined[String(k)] = int(tm[k])
+	total_kills = int(d.get("total_kills", 0))
+	total_beacons = int(d.get("total_beacons", 0))
+	contract_round = int(d.get("contract_round", 0))
+	if index >= CHAIN.size():
+		build_contracts()
 	changed.emit()

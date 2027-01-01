@@ -1337,6 +1337,17 @@ func _process(delta: float) -> void:
 		hud.set_beacon_waypoint(bdelta, Vector2(tb.x, tb.z).length())
 	else:
 		hud.clear_beacon_waypoint()
+	# the contract board settles on its own, once a second, so a payout never
+	# depends on the player opening a screen to notice it
+	if missions.done() and missions.contracts_ready() and _t - _contract_t > 1.0:
+		_contract_t = _t
+		var paid: Dictionary = missions.settle_contracts()
+		if not paid.is_empty():
+			_quiet_gain = true
+			for k in paid.keys():
+				inventory.add(String(k), int(paid[k]))
+			_quiet_gain = false
+			hud.toast("Contract complete - " + missions._contract_reward_text(paid))
 	# mission readout: distance follows whatever the current objective points at.
 	# -1 means "there is nothing to walk to yet", which is not the ship's range.
 	var mdist := -1.0 if missions.current_id() == "beacon" and (beacon == null or not is_instance_valid(beacon)) else ship_dist
@@ -1645,6 +1656,7 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 
 
 func _on_chain_complete() -> void:
+	missions.build_contracts()
 	hud.banner("MISSION COMPLETE")
 	hud.toast("Every objective cleared. The system is yours.")
 	audio.play("mission", -4.0, 1.0)
@@ -1745,6 +1757,7 @@ func board_ship() -> void:
 	hud.toast("Engines up - W to fly")
 
 
+var _contract_t := -99.0
 var _cap_combat := ""
 var _cap_t := 0.0
 var _cap_c: Creature

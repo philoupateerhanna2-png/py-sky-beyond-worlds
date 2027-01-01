@@ -292,11 +292,16 @@ func play_step(volume_db: float = -13.0) -> void:
 	var set := _surface
 	if set.is_empty():
 		set = SURFACES["verdant"]
-	var pick := String(set[randi() % set.size()])
-	var guard := 0
-	while _recent_steps.has(pick) and guard < 8:
-		pick = String(set[randi() % set.size()])
-		guard += 1
+	# the sample before this one is never played again: a retry loop could still
+	# land on it, so the candidate list is built without it instead
+	var last := String(_recent_steps[_recent_steps.size() - 1]) if not _recent_steps.is_empty() else ""
+	var pool: Array[String] = []
+	for s in set:
+		if String(s) != last:
+			pool.append(String(s))
+	if pool.is_empty():
+		pool.append(last)
+	var pick := String(pool[randi() % pool.size()])
 	_recent_steps.append(pick)
 	if _recent_steps.size() > 2:
 		_recent_steps.pop_front()

@@ -1002,6 +1002,27 @@ func _run() -> void:
 		"the compass carries one beacon waypoint with its range", main2.hud._beacon_dist.text)
 	main2.hud.clear_beacon_waypoint()
 	check(not main2.hud._beacon_mark.visible, "the waypoint clears when there is no pylon")
+	# ---- the contract board after the chain -------------------------------
+	var mc := MissionManager.new()
+	mc.reset()
+	mc.index = MissionManager.CHAIN.size()
+	mc.build_contracts()
+	check(mc.contracts.size() == 3, "the board offers three contracts", "%d" % mc.contracts.size())
+	check(not mc.contracts_ready(), "a fresh board is not already complete")
+	mc.total_mined["ferrite"] = 9999
+	mc.total_mined["carbon"] = 9999
+	mc.total_mined["sodium"] = 9999
+	mc.total_kills = 99
+	mc.total_beacons = 99
+	mc.visited[1] = true
+	mc.visited[2] = true
+	mc.visited[3] = true
+	mc.visited[4] = true
+	mc.visited[5] = true
+	check(mc.contracts_ready(), "the board completes from the counters alone")
+	var paid5: Dictionary = mc.settle_contracts()
+	check(not paid5.is_empty(), "a completed board pays out", str(paid5))
+	check(mc.contract_round == 1 and mc.contracts.size() == 3, "and turns over to a new set", "round %d" % mc.contract_round)
 
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:

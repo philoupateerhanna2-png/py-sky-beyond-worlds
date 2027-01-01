@@ -13,6 +13,7 @@ var _reward: Label
 var _hint: Label
 var _count: Label
 var _last: Label
+var _board: Label
 var _bar: Control
 var _frac := 0.0
 
@@ -58,6 +59,9 @@ func _ready() -> void:
 	_bar.draw.connect(_draw_bar)
 	col.add_child(_bar)
 	_reward = _label("", 13, Color(0.85, 0.78, 0.5), 1)
+	_board = _label("", 14, Color(0.86, 0.93, 0.97), 1)
+	_board.visible = false
+	col.add_child(_board)
 	col.add_child(_reward)
 	_hint = _label("", 13, Color(0.55, 0.72, 0.82), 1)
 	col.add_child(_hint)
@@ -95,7 +99,33 @@ func refresh() -> void:
 	var total := MissionManager.CHAIN.size()
 	if missions.done():
 		_count.text = "all %d objectives cleared" % total
+		# the chain is done: the card becomes the standing contract board
+		if missions.contracts.is_empty():
+			missions.build_contracts()
+		var lines: Array[String] = []
+		for c in missions.contracts:
+			lines.append(missions.contract_line(c))
+		_board.text = "\n".join(lines)
+		_board.visible = true
+		_title.text = "Standing contracts"
+		_line.text = "The chain is done. These turn over on their own."
+		# three contracts can pay the same item; the card sums it rather than
+		# listing "1 Cell, 1 Cell" like two separate things
+		var sums := {}
+		for c in missions.contracts:
+			for k in Dictionary(c["reward"]).keys():
+				sums[String(k)] = int(sums.get(String(k), 0)) + int(c["reward"][k])
+		var parts: Array[String] = []
+		for k in sums.keys():
+			var n := int(sums[k])
+			var name := String(k).capitalize()
+			parts.append("%d %s%s" % [n, name, "s" if n > 1 else ""])
+		_reward.text = "PAYS   " + ", ".join(parts)
+		_reward.visible = true
+		_hint.text = "Mine, hunt and walk: the board reads what you have already done"
+		_hint.visible = true
 	else:
+		_board.visible = false
 		_count.text = "OBJECTIVE %d OF %d" % [mini(missions.index + 1, total), total]
 	if missions.last_title != "":
 		_last.text = "LAST REWARD   %s  -  %s" % [missions.last_title, missions.last_reward]
