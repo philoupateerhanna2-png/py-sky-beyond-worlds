@@ -196,7 +196,7 @@ func set_spawn(p: Vector3) -> void:
 func _input(event: InputEvent) -> void:
 	if not look_enabled:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Touch.active):
 		yaw -= event.relative.x * 0.0026
 		pitch += event.relative.y * 0.0022
 		pitch = clamp(pitch, -0.55, 1.15)

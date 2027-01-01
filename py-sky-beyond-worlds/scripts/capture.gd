@@ -9,6 +9,8 @@ var _dead_at := -1
 
 
 func _ready() -> void:
+	# keeps counting while the tree is paused, so a paused frame still saves
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_path = OS.get_environment("PYSKY_CAPTURE_PATH")
 	if _path == "" or not OS.has_feature("editor"):
 		set_process(false)

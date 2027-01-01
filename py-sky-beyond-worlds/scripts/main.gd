@@ -19,6 +19,8 @@ var interactor: Interactor
 var menu: MainMenu
 var star_map: StarMap
 var character: CharacterScreen
+var pause_menu: PauseMenu
+var objectives: ObjectivesScreen
 var tutorial: Tutorial
 var intro: Intro
 var intro_video: VideoStreamPlayer
@@ -36,6 +38,9 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	# a phone gets its own controls; the keyboard path is untouched. Deferred so
+	# the HUD exists by the time the touch layout asks it to step aside.
+	call_deferred("_setup_touch")
 	randomize()
 	Controls.install()
 	seed_value = PlanetParams.EARTH_SEED
@@ -400,6 +405,13 @@ func capture_view(view: String) -> void:
 		intro = null
 	_set_world_active(true)
 	if view == "menu":
+		open_menu()
+		return
+	if view == "pause":
+		open_pause()
+		return
+	if view == "objectives":
+		open_objectives()
 		return
 	if intro != null:
 		intro.queue_free()
@@ -762,6 +774,67 @@ func close_screens() -> void:
 	_set_world_active(true)
 
 
+## ESC mid-run. The world stops and only this listens, so nothing can wander
+## off under the player while the frame is frozen.
+func open_pause() -> void:
+	if pause_menu != null:
+		return
+	close_screens()
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "Pause"
+	add_child(pause_menu)
+	pause_menu.chosen.connect(_on_pause)
+	_set_world_active(false)
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	audio.play("ui", -12.0, 1.0)
+
+
+func close_pause() -> void:
+	if pause_menu != null:
+		pause_menu.queue_free()
+		pause_menu = null
+	get_tree().paused = false
+	_set_world_active(true)
+	_release_mouse()
+
+
+func _on_pause(action: String) -> void:
+	audio.play("ui", -10.0, 1.1)
+	match action:
+		"resume":
+			close_pause()
+		"settings", "help":
+			close_pause()
+			_toggle(action)
+		"save":
+			close_pause()
+			if saves.save_game(self):
+				hud.toast("Progress saved")
+			else:
+				hud.toast("Save failed")
+		"title":
+			close_pause()
+			open_menu()
+		"quit":
+			get_tree().quit()
+
+
+## The objective, on demand: the same one the HUD names, with its progress.
+func open_objectives() -> void:
+	if objectives == null:
+		objectives = ObjectivesScreen.new()
+		objectives.name = "Objectives"
+		add_child(objectives)
+	objectives.open(missions)
+	audio.play("ui", -12.0, 1.0)
+
+
+func close_objectives() -> void:
+	if objectives != null:
+		objectives.close()
+
+
 func _on_menu(action: String) -> void:
 	audio.play("ui", -10.0, 1.1)
 	match action:
@@ -959,6 +1032,17 @@ func _build_destinations() -> void:
 		destinations.append({"seed": s, "name": p.planet_name, "biome": p.biome, "class": p.atmosphere, "hazard": p.hazard})
 
 
+## Touch layer: only on a phone, or when a capture asks for it by environment.
+func _setup_touch() -> void:
+	# Windows desktops with a touch panel must not lose the planet card to a
+	# thumbstick they will never use, so only a real phone or an explicit ask.
+	if not (OS.has_feature("mobile") or OS.get_environment("PYSKY_TOUCH") == "1"):
+		return
+	add_child(load("res://scripts/touch_controls.gd").new())
+	if hud != null:
+		hud.set_touch_layout(true)
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if player == null or world == null:
@@ -1081,11 +1165,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				board_ship()
 			else:
 				open_map()
+		KEY_O:
+			if objectives != null and objectives.visible:
+				close_objectives()
+			else:
+				open_objectives()
 		KEY_U:
 			_toggle("upgrades")
 		KEY_ESCAPE:
 			if cockpit != null:
 				pass
+			elif objectives != null and objectives.visible:
+				close_objectives()
 			elif hud.any_panel_open():
 				hud.hide_all()
 				_release_mouse()
@@ -1093,8 +1184,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				close_screens()
 			elif menu != null:
 				close_screens()
+			elif pause_menu != null:
+				close_pause()
 			else:
-				open_menu()
+				open_pause()
 		KEY_F5:
 			if saves.save_game(self):
 				hud.toast("Progress saved")

@@ -38,14 +38,14 @@ func _ready() -> void:
 	_text(root, "PY SKY", Vector2(78, 176), 76, Color(0.95, 0.98, 1.0), 14)
 	_text(root, "BEYOND WORLDS", Vector2(83, 272), 21, CYAN, 9)
 	_buttons = VBoxContainer.new()
-	_buttons.position = Vector2(80, 346)
-	_buttons.add_theme_constant_override("separation", 10)
+	_buttons.position = Vector2(80, 316)
+	_buttons.add_theme_constant_override("separation", 8)
 	root.add_child(_buttons)
 	for item in [["new", "NEW EXPEDITION"], ["continue", "CONTINUE"], ["map", "STAR MAP"], ["settings", "GRAPHICS"], ["help", "CONTROLS"], ["replay", "REPLAY TEACHING"], ["quit", "QUIT"]]:
 		var b := Button.new()
 		b.text = "   " + String(item[1])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(320, 42)
+		b.custom_minimum_size = Vector2(320, 40)
 		b.add_theme_font_size_override("font_size", 15)
 		b.add_theme_color_override("font_color", Color(0.8, 0.9, 0.95))
 		b.add_theme_color_override("font_hover_color", Color.WHITE)

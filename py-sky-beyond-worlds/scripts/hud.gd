@@ -593,6 +593,13 @@ func set_cockpit_mode(on: bool) -> void:
 	ship_panel.visible = false
 
 
+## Touch layout: the stick needs the bottom-left corner, and the planet card is
+## the one panel there that only reports. It steps aside on a phone.
+func set_touch_layout(on: bool) -> void:
+	if planet_card != null:
+		planet_card.visible = not on
+
+
 func set_ship_status(shield: float, shield_max: float, hull: float, hull_max: float, target_m: float) -> void:
 	if ship_shield_fill == null:
 		return
