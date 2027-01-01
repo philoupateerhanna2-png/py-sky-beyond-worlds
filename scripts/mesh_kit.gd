@@ -129,6 +129,72 @@ static func plated(c: Color, rough: float, metal: float, scale: float = 0.45, gr
 	return m
 
 
+## A material built from the real CC0 surface sets, triplanar because the models
+## are lofted in code. uv is how many times the map repeats per metre.
+static func textured(role: String, uv: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.resource_name = role
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(uv, uv, uv)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.albedo_color = Color(1, 1, 1)
+	var dir := "res://textures/"
+	match role:
+		"shell":
+			m.albedo_texture = load(dir + "white_paint_clean.jpg")
+			m.albedo_color = Color(0.88, 0.88, 0.89)
+			m.normal_texture = load(dir + "white_paint_normalgl.jpg")
+			m.normal_scale = 0.5
+			m.roughness = 0.5
+			m.metallic = 0.2
+		"hull":
+			m.albedo_texture = load(dir + "white_paint_paneled.jpg")
+			m.albedo_color = Color(0.92, 0.91, 0.89)
+			m.normal_texture = load(dir + "white_paint_normalgl.jpg")
+			m.normal_scale = 0.55
+			m.roughness = 0.46
+			m.metallic = 0.32
+		"hull2":
+			m.albedo_texture = load(dir + "metal_mid_color.jpg")
+			m.normal_texture = load(dir + "metal_mid_normalgl.jpg")
+			m.normal_scale = 0.7
+			m.roughness = 0.46
+			m.metallic = 0.72
+		"plate":
+			m.albedo_texture = load(dir + "metal_dark_color.jpg")
+			m.albedo_color = Color(1.75, 1.75, 1.8)
+			m.roughness = 0.42
+			m.metallic = 0.85
+		"dark":
+			m.albedo_texture = load(dir + "metal_dark_color.jpg")
+			m.roughness = 0.42
+			m.metallic = 0.85
+		"trim":
+			m.albedo_texture = load(dir + "paint_red_color.jpg")
+			m.albedo_color = Color(0.92, 0.50, 0.20)
+			m.normal_texture = load(dir + "paint_red_normalgl.jpg")
+			m.normal_scale = 0.5
+			m.roughness = 0.5
+			m.metallic = 0.25
+		"red":
+			m.albedo_texture = load(dir + "paint_red_color.jpg")
+			m.albedo_color = Color(0.44, 0.14, 0.09)
+			m.normal_texture = load(dir + "paint_red_normalgl.jpg")
+			m.normal_scale = 0.5
+			m.roughness = 0.5
+			m.metallic = 0.25
+		"cloth":
+			m.albedo_texture = load(dir + "suit_weave_color.jpg")
+			m.albedo_color = Color(0.40, 0.41, 0.45)
+			m.uv1_world_triplanar = false
+			m.uv1_scale = Vector3(8, 3, 8)
+			m.roughness = 0.95
+			m.metallic = 0.0
+		_:
+			return material(Color(0.5, 0.5, 0.5), 0.6, 0.2)
+	return m
+
+
 static func glowing(c: Color, energy: float) -> StandardMaterial3D:
 	var m := material(c, 0.3, 0.0)
 	m.emission_enabled = true

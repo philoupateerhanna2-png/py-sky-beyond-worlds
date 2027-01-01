@@ -5,28 +5,24 @@ extends RefCounted
 
 
 static func build(torso: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> void:
-	var shell := MeshKit.plated(Color(0.68, 0.69, 0.71), 0.62, 0.1, 22.0)
-	shell.set_shader_parameter("grime", 0.2)
-	shell.set_shader_parameter("normal_strength", 0.14)
-	var plate := MeshKit.plated(Color(0.24, 0.27, 0.33), 0.5, 0.45, 5.0)
-	plate.set_shader_parameter("grime", 0.62)
-	plate.set_shader_parameter("normal_strength", 0.7)
-	var cloth := MeshKit.material(Color(0.17, 0.18, 0.21), 0.88, 0.0)
-	cloth.normal_enabled = true
-	cloth.normal_texture = load("res://textures/gravel_nor_gl.jpg")
-	cloth.normal_scale = 0.3
-	cloth.uv1_triplanar = true
-	cloth.uv1_scale = Vector3(7, 7, 7)
-	var trim := MeshKit.material(Color(0.68, 0.22, 0.04), 0.4, 0.3)
-	var visor := MeshKit.material(Color(0.09, 0.15, 0.24), 0.05, 0.9)
+	var shell := MeshKit.textured("shell", 2.6)
+	shell.resource_name = "shell"
+	var plate := MeshKit.textured("plate", 2.6)
+	plate.resource_name = "plate"
+	var cloth := MeshKit.textured("cloth", 5.0)
+	cloth.resource_name = "cloth"
+	var trim := MeshKit.textured("trim", 3.0)
+	trim.resource_name = "trim"
+	var visor := MeshKit.material(Color(0.022, 0.03, 0.04), 0.04, 1.0)
+	visor.resource_name = "visor"
 	visor.rim_enabled = true
 	visor.rim = 0.85
 	visor.clearcoat_enabled = true
 	visor.clearcoat = 1.0
 	visor.clearcoat_roughness = 0.04
 	visor.emission_enabled = true
-	visor.emission = Color(0.12, 0.28, 0.45)
-	visor.emission_energy_multiplier = 0.35
+	visor.emission = Color(0.05, 0.10, 0.16)
+	visor.emission_energy_multiplier = 0.18
 	var cyan := MeshKit.glowing(Color(0.16, 0.75, 1.0), 2.2)
 	var A := torso
 
@@ -64,10 +60,16 @@ static func build(torso: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> vo
 
 	# helmet: collar ring, round shell, curved visor bubble
 	MeshKit.add(A, MeshKit.torus(0.095, 0.15), plate, Vector3(0, 1.535, 0), Vector3.ZERO, Vector3(1.05, 0.9, 1))
-	MeshKit.add(A, MeshKit.rounded(Vector3(0.33, 0.34, 0.34), 1.0, 32, 24), shell, Vector3(0, 1.71, 0.01))
-	MeshKit.add(A, MeshKit.rounded(Vector3(0.285, 0.23, 0.22), 0.92, 32, 22), visor, Vector3(0, 1.715, -0.075))
-	MeshKit.add(A, MeshKit.torus(0.128, 0.145), plate, Vector3(0, 1.715, -0.108), Vector3(90, 0, 0), Vector3(1.05, 1.0, 0.82))
-	MeshKit.add(A, MeshKit.rounded(Vector3(0.055, 0.03, 0.2), 0.4), trim, Vector3(0, 1.877, 0.035))
+	# the shell, then a crown over it and a brow over the visor: the head is the
+	# silhouette at play distance, so it cannot be a plain ball
+	MeshKit.add(A, MeshKit.rounded(Vector3(0.315, 0.32, 0.325), 1.0, 32, 24), shell, Vector3(0, 1.705, 0.012))
+	MeshKit.add(A, MeshKit.rounded(Vector3(0.30, 0.105, 0.305), 0.95, 32, 20), shell, Vector3(0, 1.818, 0.012))
+	MeshKit.add(A, MeshKit.rounded(Vector3(0.295, 0.062, 0.10), 0.55, 26, 14), shell, Vector3(0, 1.788, -0.138))
+	# a smaller, darker visor under that brow
+	MeshKit.add(A, MeshKit.rounded(Vector3(0.235, 0.175, 0.19), 0.9, 30, 20), visor, Vector3(0, 1.697, -0.112))
+	MeshKit.add(A, MeshKit.torus(0.118, 0.132), plate, Vector3(0, 1.697, -0.126), Vector3(90, 0, 0), Vector3(1.06, 1.0, 0.78))
+	MeshKit.add(A, MeshKit.rounded(Vector3(0.255, 0.085, 0.175), 0.6, 22, 12), plate, Vector3(0, 1.598, -0.082))
+	MeshKit.add(A, MeshKit.rounded(Vector3(0.055, 0.03, 0.2), 0.4), trim, Vector3(0, 1.895, 0.045))
 	for side in [-1.0, 1.0]:
 		MeshKit.add(A, MeshKit.cyl(0.058, 0.064, 0.05, 20), plate, Vector3(0.163 * side, 1.70, 0.02), Vector3(0, 0, 90))
 		MeshKit.add(A, MeshKit.cyl(0.022, 0.022, 0.012, 12), cyan, Vector3(0.192 * side, 1.70, 0.02), Vector3(0, 0, 90))
@@ -89,6 +91,9 @@ static func build(torso: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> vo
 		MeshKit.add(fore, MeshKit.tube([[-0.25, 0.043, 0.045, 0], [-0.21, 0.066, 0.068, 0], [-0.10, 0.062, 0.066, 0], [-0.03, 0.048, 0.050, 0]]), shell, Vector3.ZERO)
 		MeshKit.add(fore, MeshKit.rounded(Vector3(0.02, 0.09, 0.035), 0.4), cyan, Vector3(0.06 * side, -0.13, 0))
 		MeshKit.add(fore, MeshKit.torus(0.038, 0.058), plate, Vector3(0, -0.255, 0))
+		# forearm guard and cuff: the arm needs a break in it at game distance
+		MeshKit.add(fore, MeshKit.rounded(Vector3(0.105, 0.20, 0.055), 0.45), plate, Vector3(0, -0.135, -0.062))
+		MeshKit.add(fore, MeshKit.torus(0.052, 0.068), plate, Vector3(0, -0.075, 0))
 		MeshKit.add(fore, MeshKit.rounded(Vector3(0.062, 0.10, 0.092), 0.6), cloth, Vector3(0, -0.315, 0))
 		for f in 3:
 			MeshKit.add(fore, MeshKit.tube([[-0.06, 0.012, 0.012, 0], [0.0, 0.015, 0.015, 0]], 8), cloth, Vector3(0, -0.36, -0.028 + f * 0.028))

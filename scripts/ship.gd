@@ -135,23 +135,31 @@ func _build() -> void:
 
 
 static func build_model(root: Node3D) -> Array[StandardMaterial3D]:
-	var hull := MeshKit.plated(Color(0.58, 0.57, 0.55), 0.3, 0.6, 0.55)
-	var hull2 := MeshKit.plated(Color(0.30, 0.32, 0.36), 0.38, 0.65, 0.8)
-	var dark := MeshKit.plated(Color(0.075, 0.08, 0.095), 0.5, 0.6, 1.1)
-	var red := MeshKit.plated(Color(0.34, 0.055, 0.04), 0.48, 0.3, 0.9)
+	var hull := MeshKit.textured("hull", 0.35)
+	hull.resource_name = "hull"
+	var hull2 := MeshKit.textured("hull2", 0.35)
+	hull2.resource_name = "hull2"
+	var dark := MeshKit.textured("dark", 0.35)
+	dark.resource_name = "dark"
+	var red := MeshKit.textured("red", 0.35)
+	red.resource_name = "red"
 	var glass := MeshKit.material(Color(0.03, 0.09, 0.14), 0.03, 1.0)
 	var glows: Array[StandardMaterial3D] = []
 
 	# main hull, nose to tail
 	MeshKit.add(root, MeshKit.loft([
-		[-5.9, 0.02, 0.02, 1.75], [-5.5, 0.34, 0.2, 1.77], [-4.4, 0.72, 0.42, 1.88],
-		[-2.8, 1.05, 0.66, 2.02], [-0.9, 1.34, 0.82, 2.12], [1.2, 1.42, 0.86, 2.16],
+		[-5.05, 0.30, 0.17, 1.80], [-4.62, 0.62, 0.34, 1.84], [-3.9, 0.88, 0.50, 1.90],
+		[-2.8, 1.08, 0.66, 2.02], [-0.9, 1.34, 0.82, 2.12], [1.2, 1.42, 0.86, 2.16],
 		[3.0, 1.25, 0.78, 2.14], [3.9, 0.95, 0.6, 2.1], [4.0, 0.02, 0.02, 2.1]]), hull, Vector3.ZERO)
 	MeshKit.add(root, MeshKit.loft([
 		[-4.6, 0.02, 0.02, 1.55], [-3.6, 0.6, 0.2, 1.48], [-0.5, 1.05, 0.3, 1.45],
 		[2.8, 1.0, 0.3, 1.5], [3.6, 0.02, 0.02, 1.6]], 20, 0.4), dark, Vector3.ZERO)
 	# canopy
 	MeshKit.add(root, MeshKit.rounded(Vector3(1.05, 0.72, 2.3), 0.85, 28, 18), glass, Vector3(0, 2.55, -2.65), Vector3(9, 0, 0))
+	# canopy frame: a spine rib and two hoops, so the glass reads as a window
+	MeshKit.add(root, MeshKit.rounded(Vector3(0.055, 0.06, 2.25), 0.4), dark, Vector3(0, 2.91, -2.65), Vector3(9, 0, 0))
+	for cz in [-1.85, -2.65, -3.35]:
+		MeshKit.add(root, MeshKit.rounded(Vector3(1.02, 0.05, 0.075), 0.4), dark, Vector3(0, 2.63, cz), Vector3(9, 0, 0))
 	for z in [-3.15, -2.35]:
 		MeshKit.add(root, MeshKit.torus(0.46, 0.53), hull2, Vector3(0, 2.52, z), Vector3(99, 0, 0), Vector3(1, 0.7, 0.7))
 	# dorsal spine and accent stripes
@@ -172,12 +180,15 @@ static func build_model(root: Node3D) -> Array[StandardMaterial3D]:
 		MeshKit.add(root, MeshKit.cyl(0.05, 0.05, 1.5, 8), hull2, Vector3(4.65 * side, 2.08, 0.6), Vector3(90, 0, 0))
 
 		# engine nacelle
-		var nx: float = 2.0 * side
+		var nx: float = 1.52 * side
 		MeshKit.add(root, MeshKit.loft([
 			[0.2, 0.3, 0.3, 0.0], [0.5, 0.56, 0.56, 0.0], [2.2, 0.68, 0.68, 0.0],
 			[4.2, 0.62, 0.62, 0.0], [4.9, 0.5, 0.5, 0.0]], 24, 0.85), hull, Vector3(nx, 2.2, 0))
-		MeshKit.add(root, MeshKit.torus(0.22, 0.34), dark, Vector3(nx, 2.2, 0.28), Vector3(90, 0, 0))
-		MeshKit.add(root, MeshKit.cyl(0.24, 0.24, 0.05), dark, Vector3(nx, 2.2, 0.3), Vector3(90, 0, 0))
+		# the intake is a slot cut into the outboard face: a dark oval with a lip
+		# and a glow inside it, flush with the hull, nothing sitting proud
+		MeshKit.add(root, MeshKit.rounded(Vector3(0.06, 0.34, 1.30), 0.95, 26, 18), dark, Vector3(nx + 0.64 * side, 2.2, 0.95))
+		MeshKit.add(root, MeshKit.rounded(Vector3(0.03, 0.075, 1.12), 0.85, 20, 12), MeshKit.glowing(Color(0.16, 0.45, 0.95), 0.75), Vector3(nx + 0.665 * side, 2.2, 0.95))
+		MeshKit.add(root, MeshKit.rounded(Vector3(0.02, 0.20, 1.24), 0.9, 20, 12), dark, Vector3(nx + 0.675 * side, 2.2, 0.95))
 		MeshKit.add(root, MeshKit.torus(0.6, 0.72), red, Vector3(nx, 2.2, 1.5), Vector3(90, 0, 0), Vector3(1, 0.8, 1))
 		MeshKit.add(root, MeshKit.torus(0.42, 0.56), dark, Vector3(nx, 2.2, 4.95), Vector3(90, 0, 0), Vector3(1, 1.8, 1))
 		var gm := MeshKit.glowing(Color(0.12, 0.55, 1.0), 2.2)
@@ -187,8 +198,14 @@ static func build_model(root: Node3D) -> Array[StandardMaterial3D]:
 		glows.append(gm)
 
 		# tail fin
-		var fin := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.5, 1.2), Vector2(1.5, 1.9), Vector2(0.0, 1.8)])
-		MeshKit.add(root, MeshKit.plate(fin, 0.1), red, Vector3(1.0 * side, 2.7, 2.2), Vector3(0, 0, 90.0 - 24.0 * side))
+		# two short, wide blades instead of one tall fin: a jet tail is what made
+		# the ship read as an aircraft
+		# two short, wide blades canted out, not one tall fin: a jet tail is what
+		# made the ship read as an aircraft
+		var blade_a := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.95, 0.10), Vector2(1.15, 1.85), Vector2(0.35, 1.95)])
+		MeshKit.add(root, MeshKit.plate(blade_a, 0.07), red, Vector3(0.35 * side, 3.02, 2.10), Vector3(-90, 0, -14.0 * side))
+		var blade_b := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.70, 0.08), Vector2(0.85, 1.45), Vector2(0.25, 1.50)])
+		MeshKit.add(root, MeshKit.plate(blade_b, 0.055), hull2, Vector3(1.05 * side, 2.86, 2.15), Vector3(-90, 0, -30.0 * side))
 
 		# rear landing gear
 		MeshKit.add(root, MeshKit.cyl(0.09, 0.09, 1.55, 10), hull2, Vector3(1.55 * side, 0.85, 2.2), Vector3(0, 0, 14.0 * side))
