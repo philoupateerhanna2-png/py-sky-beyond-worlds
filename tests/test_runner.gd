@@ -194,6 +194,15 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- the title screen carries no build note --------------------------
+	main2.open_menu()
+	await _frames(3)
+	var title_footer: String = main2.menu.footer
+	check(not title_footer.contains("v0.3"), "the title screen prints no version number", title_footer)
+	check(title_footer == "" or title_footer.begins_with("Save"), "the title foot says where the save is", title_footer)
+	main2.close_screens()
+	await _frames(2)
+
 	# ---- the objective card remembers the last link ----------------------
 	var first_link: Dictionary = MissionManager.CHAIN[0]
 	main2.missions.last_title = String(first_link.get("title", ""))

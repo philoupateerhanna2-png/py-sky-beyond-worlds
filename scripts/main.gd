@@ -183,6 +183,23 @@ func save_note() -> String:
 	return "Autosave on  -  saved %s" % when
 
 
+## The line under the title screen: where the save he would continue from is.
+## Empty when there is nothing to continue, so the screen says nothing rather
+## than printing a build number at him.
+func save_footer() -> String:
+	if saves == null or not saves.has_save():
+		return ""
+	var d: Dictionary = saves.read_save()
+	if d.is_empty():
+		return ""
+	var world_name := String(d.get("planet", "Earth"))
+	var m = d.get("missions", {})
+	var link := 1
+	if m is Dictionary:
+		link = int((m as Dictionary).get("index", 0)) + 1
+	return "Save  -  %s  -  link %d of %d" % [world_name, mini(link, MissionManager.CHAIN.size()), MissionManager.CHAIN.size()]
+
+
 func has_save_to_continue() -> bool:
 	return saves != null and saves.has_save()
 
@@ -833,6 +850,7 @@ func open_menu() -> void:
 	menu = MainMenu.new()
 	menu.name = "Menu"
 	menu.start_on_continue = has_save_to_continue()
+	menu.footer = save_footer()
 	add_child(menu)
 	menu.chosen.connect(_on_menu)
 	_set_world_active(false)

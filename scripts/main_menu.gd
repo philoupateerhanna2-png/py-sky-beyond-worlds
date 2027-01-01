@@ -10,6 +10,9 @@ const CYAN := Color(0.38, 0.86, 1.0)
 ## run to come back to: enter must not land on the one that starts over.
 var start_on_continue := false
 
+## The quiet line at the foot of the screen: where the save is, or nothing.
+var footer := ""
+
 var _buttons: VBoxContainer
 
 
@@ -70,7 +73,8 @@ func _ready() -> void:
 		cont.disabled = true
 		cont.add_theme_color_override("font_disabled_color", Color(0.42, 0.5, 0.58, 0.9))
 	(_buttons.get_child(1 if start_on_continue else 0) as Button).grab_focus.call_deferred()
-	_text(root, "v0.3   -   eleven worlds charted", Vector2(80, 676), 12, Color(0.55, 0.68, 0.78), 2)
+	if footer != "":
+		_text(root, footer, Vector2(80, 676), 12, Color(0.55, 0.68, 0.78), 2)
 
 
 func _text(parent: Control, s: String, at: Vector2, size: int, c: Color, spacing: int) -> void:
