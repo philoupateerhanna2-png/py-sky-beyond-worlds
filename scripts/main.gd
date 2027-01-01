@@ -1,0 +1,1474 @@
+extends Node3D
+## Session orchestrator: builds the planet, the astronaut, the interface, and
+## routes travel, crafting, saving and graphics settings.
+
+var world: World
+var player: Player
+var hud: HUD
+var inventory: Inventory
+var crafting: Crafting
+var missions: MissionManager
+var upgrades: Upgrades
+var beacon: Beacon
+var settings: GameSettings
+var saves: SaveSystem
+var audio: AudioSynth
+var creatures: CreatureManager
+var ship: Ship
+var interactor: Interactor
+var menu: MainMenu
+var star_map: StarMap
+var character: CharacterScreen
+var tutorial: Tutorial
+var intro: Intro
+var intro_video: VideoStreamPlayer
+var _intro_layer: CanvasLayer
+var cockpit: Cockpit
+var space: SpaceScene
+## Which world the chart is pointing at, so a climb goes somewhere.
+var _course := 0
+var _saved_env: Environment
+
+var seed_value := 0
+var destinations: Array = []
+var _t := 0.0
+
+
+func _ready() -> void:
+	randomize()
+	Controls.install()
+	seed_value = PlanetParams.EARTH_SEED
+	var forced := _forced_seed()
+	if forced > 0:
+		seed_value = forced
+
+	settings = GameSettings.new()
+	settings.name = "Settings"
+	add_child(settings)
+
+	inventory = Inventory.new()
+	inventory.name = "Inventory"
+	add_child(inventory)
+
+	crafting = Crafting.new()
+	crafting.name = "Crafting"
+	add_child(crafting)
+	crafting.crafted.connect(_on_crafted)
+
+	missions = MissionManager.new()
+	missions.name = "Missions"
+	add_child(missions)
+	missions.objective_complete.connect(_on_objective_complete)
+	missions.chain_complete.connect(_on_chain_complete)
+
+	upgrades = Upgrades.new()
+	upgrades.name = "Upgrades"
+	add_child(upgrades)
+	upgrades.bought.connect(_on_upgrade_bought)
+
+	tutorial = Tutorial.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.step_changed.connect(_on_tutorial_step)
+	tutorial.finished.connect(_on_tutorial_finished)
+	tutorial.ding.connect(func() -> void: audio.play("ui", -11.0, 1.35))
+
+	saves = SaveSystem.new()
+	saves.name = "SaveSystem"
+	add_child(saves)
+
+	audio = AudioSynth.new()
+	audio.name = "Audio"
+	audio.add_to_group("audio")
+	add_child(audio)
+
+	hud = HUD.new()
+	hud.name = "HUD"
+	add_child(hud)
+
+	player = Player.new()
+	player.name = "Player"
+	add_child(player)
+	player.inventory = inventory
+	player.toast.connect(hud.toast)
+	player.stepped.connect(_on_step)
+	inventory.gained.connect(_on_gained)
+
+	interactor = Interactor.new()
+	interactor.name = "Interactor"
+	player.add_child(interactor)
+
+	creatures = CreatureManager.new()
+	creatures.name = "Creatures"
+	add_child(creatures)
+
+	rebuild_world(seed_value)
+	hud.bind(player, inventory, world)
+	var blaster := ArcBlaster.new()
+	blaster.name = "ArcBlaster"
+	player.add_child(blaster)
+	blaster.setup(player, world, audio)
+	player.blaster = blaster
+	interactor.blaster = blaster
+	hud.bind_blaster(blaster)
+	upgrades.apply(player, blaster)
+	player.damaged.connect(hud.on_player_damaged)
+	player.damaged.connect(_cap_on_damaged)
+	player.died.connect(hud.on_player_died)
+	player.respawned.connect(hud.on_player_respawned)
+	settings.set_quality(1)
+	settings.apply(get_viewport(), world, player)
+	interactor.setup(player, world, inventory, audio)
+
+	audio.start_ambient()
+
+	star_map = StarMap.new()
+	star_map.name = "StarMap"
+	add_child(star_map)
+	star_map.jump_requested.connect(begin_jump)
+	star_map.closed.connect(close_screens)
+	character = CharacterScreen.new()
+	character.name = "Loadout"
+	add_child(character)
+	character.inventory = inventory
+	inventory.changed.connect(character.refresh)
+	if get_tree().current_scene == self:
+		play_intro()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Title card over the parked ship, then the menu.
+func play_intro() -> void:
+	close_screens()
+	_set_world_active(false)
+	if _play_intro_video():
+		return
+	intro = Intro.new()
+	intro.name = "Intro"
+	add_child(intro)
+	intro.setup(self)
+	intro.done.connect(func() -> void:
+		intro = null
+		start_new_run())
+
+
+## The opening can be delivered as a rendered video: drop it at
+## res://video/intro.ogv and it plays full frame instead of the in-engine
+## sequence. Godot only decodes Ogg Theora, so the file must be .ogv.
+func _play_intro_video() -> bool:
+	var path := "res://video/intro.ogv"
+	if not ResourceLoader.exists(path):
+		return false
+	var stream := load(path) as VideoStream
+	if stream == null:
+		return false
+	_intro_layer = CanvasLayer.new()
+	_intro_layer.layer = 30
+	add_child(_intro_layer)
+	intro_video = VideoStreamPlayer.new()
+	intro_video.stream = stream
+	intro_video.expand = true
+	intro_video.set_anchors_preset(Control.PRESET_FULL_RECT)
+	intro_video.size = Vector2(1280, 720)
+	intro_video.finished.connect(_end_intro_video)
+	_intro_layer.add_child(intro_video)
+	intro_video.play()
+	return true
+
+
+func _end_intro_video() -> void:
+	if _intro_layer != null:
+		_intro_layer.queue_free()
+		_intro_layer = null
+	intro_video = null
+	start_new_run()
+
+
+## Straight from the title card into the world with the guide running: the
+## entry is the game, not a menu he has to get past. ESC still opens the menu.
+func start_new_run() -> void:
+	close_screens()
+	# however we got here, the player camera owns the view now
+	if intro != null:
+		intro.queue_free()
+		intro = null
+	if player != null and player.camera != null:
+		player.camera.current = true
+	_set_world_active(true)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if seed_value != PlanetParams.EARTH_SEED:
+		rebuild_world(PlanetParams.EARTH_SEED)
+		settings.apply(get_viewport(), world, player)
+	# he starts under the ship looking out at open ground, so the first frame
+	# after the title is the world rather than a hull two metres from his face
+	if player != null and ship != null and is_instance_valid(ship):
+		var out: Vector3 = player.global_position - ship.global_position
+		if Vector2(out.x, out.z).length() > 0.5:
+			player.face(out)
+	hud.toast("Earth - first footing")
+	if teaching_on():
+		tutorial.begin(self)
+	else:
+		point_at_help()
+
+
+func _on_tutorial_step(index: int, title: String, key: String, body: String, total: int) -> void:
+	hud.show_tutorial(index, title, key, body, total)
+
+
+func _on_tutorial_finished() -> void:
+	hud.hide_tutorial()
+	hud.toast("Guide complete - the rest is yours")
+	hud.banner("READY")
+
+
+func _forced_seed() -> int:
+	if OS.has_feature("web"):
+		var search = JavaScriptBridge.eval("window.location.search", true)
+		var s := String(search)
+		var at := s.find("seed=")
+		if at >= 0:
+			var rest := s.substr(at + 5)
+			var end := rest.find("&")
+			if end >= 0:
+				rest = rest.substr(0, end)
+			if rest.is_valid_int():
+				return int(rest)
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--seed="):
+			return int(String(a).substr(7))
+	return 0
+
+
+func rebuild_world(p_seed: int) -> void:
+	seed_value = p_seed
+	if creatures != null:
+		for c in creatures.creatures:
+			if is_instance_valid(c):
+				c.queue_free()
+		creatures.creatures.clear()
+	if world != null:
+		world.queue_free()
+		world = null
+	world = World.new()
+	world.name = "World"
+	add_child(world)
+	world.setup(seed_value, settings.quality if settings else 1)
+	world.set_player(player)
+	player.world = world
+	player.air_supplied = world.planet.atmosphere.to_lower().begins_with("breathable")
+
+	var spawn := world.find_spawn()
+	player.set_spawn(spawn)
+	player.velocity = Vector3.ZERO
+	player.health = Player.MAX_HEALTH
+	player.shield = player.max_shield
+	player.fuel = Player.MAX_FUEL
+	player.invulnerable = 0.0
+	player._dead = false
+
+	if ship != null:
+		ship.queue_free()
+		ship = null
+	ship = Ship.new()
+	ship.name = "Ship"
+	add_child(ship)
+	ship.setup(world, spawn + Vector3(9.0, 0.0, -15.5))
+	ship.rotation.y = deg_to_rad(38.0)
+	ship.place_on_ground()
+	ship.landed.connect(_on_ship_landed)
+	ship.cine_begin.connect(_on_ship_cine_begin)
+	ship.cine_end.connect(_on_ship_cine_end)
+	# a death puts him back beside the ship, so the ship is what the spawn
+	# point follows rather than the spot the world first started him at
+	player.spawn_point = ship.global_position + Vector3(6.0, 0.0, 6.0)
+
+	world.spawn_starter_deposit(spawn)
+	if creatures != null:
+		creatures.setup(world, player)
+		# keep the ground around the parked ship clear: the opening shot orbits
+		# it and the first thing he does is walk out from under it
+		creatures.clear_center = ship.global_position
+		creatures.clear_radius = 26.0
+		creatures.seed_initial(3 if world.planet.biome == "earth" else 2, spawn, Vector3(0, 0, -1))
+		_seed_first_minutes(spawn)
+	if interactor != null:
+		interactor.world = world
+	if player.blaster != null:
+		player.blaster.world = world
+		player.blaster.clear_bolts()
+		player.blaster.refill()
+	if beacon != null:
+		beacon.queue_free()
+		beacon = null
+	if missions != null and missions.beacon_built and not missions.beacon_reached:
+		_place_beacon(spawn + Vector3(3.0, 0, -7.0), false)
+	if missions != null:
+		missions.notify_landed(seed_value)
+	if audio != null:
+		audio.set_biome_ambience(world.planet.biome)
+	_build_destinations()
+	if hud != null:
+		hud.set_planet(world.planet)
+		hud.set_health(player.health, Player.MAX_HEALTH)
+		hud.set_fuel(player.fuel, Player.MAX_FUEL)
+	# the arrival line always names the world that was just built, never a
+	# remembered one, so a jump or a rebuild can never announce the wrong planet
+	hud.toast("Touched down on " + world.planet.planet_name)
+
+
+## Used by the developer frame grabber to set up a named shot.
+## The first minutes on a new world should not need a map: something to mine,
+## something to pick up and something to shoot all sit within sight of the ship.
+func _seed_first_minutes(centre: Vector3) -> void:
+	if world == null or world.planet == null or world.planet.biome != "earth":
+		return
+	var near_hostile := false
+	for c in creatures.creatures:
+		if c.hostile and c.global_position.distance_to(centre) < 45.0:
+			near_hostile = true
+	if not near_hostile:
+		var hp: Vector3 = centre + Vector3(7.0, 0, -27.0)
+		hp.y = world.height_at(hp.x, hp.z)
+		var c := creatures.spawn_hostile_at(hp)
+		# calm until he takes the first shot, so the opening is not a fight he
+		# did not ask for
+		c.docile = true
+	if world.mined.is_empty():
+		var dp: Vector3 = centre + Vector3(-6.5, 0, -13.0)
+		dp.y = world.height_at(dp.x, dp.z)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(world.planet.seed_value) + 321
+		var res := WorldResource.new()
+		res.name = "StarterCarbon"
+		res.setup("carbon", "starter_carbon_%d" % world.planet.seed_value, world.planet, rng)
+		res.position = dp
+		world.add_child(res)
+
+
+## One-off camera for a staged frame: the player camera is driven from yaw every
+## frame, so a shot that needs its own angle builds its own camera.
+func _ship_aabb() -> AABB:
+	var out := AABB()
+	var first := true
+	for n in ship.get_children():
+		var mi := n as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var box: AABB = mi.global_transform * mi.mesh.get_aabb()
+			out = box if first else out.merge(box)
+			first = false
+		for sub in n.get_children():
+			var m2 := sub as MeshInstance3D
+			if m2 != null and m2.mesh != null:
+				var b2: AABB = m2.global_transform * m2.mesh.get_aabb()
+				out = b2 if first else out.merge(b2)
+				first = false
+	return out
+
+
+func _find_deposit(root: Node) -> WorldResource:
+	for c in root.get_children():
+		if c is WorldResource:
+			return c
+		var deep: WorldResource = _find_deposit(c)
+		if deep != null:
+			return deep
+	return null
+
+
+func _shot(at: Vector3, look: Vector3, fov: float, keep_hud: bool = false) -> void:
+	var cam := Camera3D.new()
+	cam.fov = fov
+	cam.near = 0.05
+	cam.far = 1400.0
+	add_child(cam)
+	cam.global_position = at
+	cam.look_at(look, Vector3.UP)
+	cam.current = true
+	player.visual.visible = false
+	if not keep_hud:
+		hud.visible = false
+
+
+func capture_view(view: String) -> void:
+	# a capture never wants the opening on top of the frame it is taking
+	if intro_video != null:
+		_end_intro_video()
+	if intro != null:
+		intro.queue_free()
+		intro = null
+	_set_world_active(true)
+	if view == "menu":
+		return
+	if intro != null:
+		intro.queue_free()
+		intro = null
+	close_screens()
+	match view:
+		"map":
+			open_map()
+		"inv":
+			inventory.add("ferrite", 34)
+			inventory.add("carbon", 18)
+			inventory.add("sodium", 9)
+			open_character()
+			character.set_process(false)
+			character._turntable.rotation.y = 0.5
+		"cockpit":
+			begin_jump(3)
+			cockpit.set("_t", 4.9)
+			cockpit.hold = true
+		"craft", "settings", "help":
+			_toggle(view)
+		"ship":
+			# the parked ship on flat ground, front lit and low, HUD off. The
+			# azimuth stays near the sun (so the hull is lit, not a silhouette)
+			# and among those the one with the clearest ground to the camera.
+			var pad := ship.best_pad(player.global_position + Vector3(16.0, 0, -22.0), deg_to_rad(38.0))
+			ship.global_position = pad
+			ship.rotation.y = deg_to_rad(38.0)
+			ship.place_on_ground()
+			var base: float = ship.global_position.y
+			var sun_flat := Vector3(world.sun.global_transform.basis.z.x, 0.0, world.sun.global_transform.basis.z.z).normalized()
+			var sun_a := atan2(sun_flat.z, sun_flat.x)
+			var pick := Vector3(1, 0, 0)
+			var best := INF
+			for k in 9:
+				var off := deg_to_rad(-80.0 + 20.0 * float(k))
+				var a := sun_a + off
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				var worst := -INF
+				for j in range(1, 8):
+					var t := float(j) / 8.0
+					var px: float = ship.global_position.x + dir.x * 15.0 * t
+					var pz: float = ship.global_position.z + dir.z * 15.0 * t
+					worst = maxf(worst, world.height_at(px, pz) - base)
+				var sc := worst + absf(off) * 3.0
+				if sc < best:
+					best = sc
+					pick = dir
+			for c in creatures.creatures:
+				if c.global_position.distance_to(ship.global_position) < 26.0:
+					c.visible = false
+			_shot(ship.global_position + pick * 12.0 + Vector3(0, 2.1, 0), ship.global_position + Vector3(0, 1.7, 0), 62.0)
+		"rocks":
+			# the biggest boulder within reach, seen from the ground on a slope
+			var rock := Vector3.ZERO
+			var big := 0.0
+			for node in world.get_children():
+				if not (node is Node3D):
+					continue
+				for c in node.get_children():
+					if not (c is MultiMeshInstance3D):
+						continue
+					var mm: MultiMesh = c.multimesh
+					if mm == null or mm.mesh != Props.boulder_mesh():
+						continue
+					for i in mm.instance_count:
+						var t: Transform3D = c.global_transform * mm.get_instance_transform(i)
+						var sc2: float = t.basis.get_scale().x
+						var d := t.origin.distance_to(player.global_position)
+						if sc2 > 1.2 and d < 95.0 and sc2 > big:
+							big = sc2
+							rock = t.origin
+			if big > 0.0:
+				var away := player.global_position - rock
+				away.y = 0.0
+				away = away.normalized()
+				_shot(rock + away * 7.5 + Vector3(0, 1.7, 0), rock + Vector3(0, 0.9, 0), 62.0)
+		"combat", "hurt", "kill":
+			_capture_combat(view)
+		"gun":
+			player.pitch = 0.0
+			player.yaw = 0.0
+		"range":
+			# stand off the highest ground nearby and look up at the range
+			var best := Vector3.ZERO
+			var best_h := -1e9
+			for a in 64:
+				var ang := TAU * float(a) / 64.0
+				for r: float in [40.0, 55.0, 70.0, 85.0]:
+					var px: float = cos(ang) * r
+					var pz: float = sin(ang) * r
+					var hh := world.height_at(px, pz)
+					if hh > best_h:
+						best_h = hh
+						best = Vector3(px, hh, pz)
+			var look: Vector3 = best - Vector3(0, best.y, 0)
+			if look.length() > 1.0:
+				var stand: Vector3 = best - look.normalized() * 34.0
+				stand.y = world.height_at(stand.x, stand.z) + 1.2
+				player.global_position = stand
+				player.yaw = atan2(-look.x, -look.z)
+				player.pitch = 0.08
+		"mine":
+			# stand within reach of the starter outcrop and look straight at it
+			var dep: WorldResource = _find_deposit(world)
+			if dep != null:
+				var stand: Vector3 = dep.global_position + Vector3(0, 0, 2.2)
+				stand.y = world.height_at(stand.x, stand.z) + 0.15
+				player.global_position = stand
+				player.face(dep.global_position - stand)
+				player.pitch = -0.3
+		"start":
+			# the first playable frame, exactly as he gets it after the title
+			start_new_run()
+
+		"rocks":
+			# a slope crest, where the outcrop scatter lives, seen from the ground
+			var crest := player.global_position
+			var top := -INF
+			for k in 48:
+				var a := TAU * float(k) / 48.0
+				for r in [16.0, 24.0, 32.0]:
+					var c := player.global_position + Vector3(cos(a) * r, 0.0, sin(a) * r)
+					var h := world.height_at(c.x, c.z)
+					if h > top:
+						top = h
+						crest = c
+			var look := Vector3(crest.x, 0, crest.z) - Vector3(player.global_position.x, 0, player.global_position.z)
+			if look.length() > 1.0:
+				var at: Vector3 = crest - look.normalized() * 20.0
+				at.y = world.height_at(at.x, at.z) + 1.2
+				player.global_position = at
+				player.yaw = atan2(-look.x, -look.z)
+				player.pitch = 0.04
+		"beacon":
+			_capture_beacon()
+		"craftfull":
+			inventory.add("ferrite", 40)
+			inventory.add("carbon", 30)
+			inventory.add("sodium", 18)
+			inventory.add("plating", 1)
+			inventory.add("cell", 1)
+			_toggle("craft")
+		"upgrades":
+			inventory.add("ferrite", 40)
+			inventory.add("carbon", 30)
+			inventory.add("sodium", 18)
+			_toggle("upgrades")
+		"flight":
+			_capture_flight()
+		"land":
+			_capture_land()
+		"mission":
+			inventory.add("ferrite", 4)
+			missions.notify_mined("ferrite", 4)
+		"tutorial":
+			tutorial.begin(self)
+			tutorial.jump_to(4)
+			# frame the starter ferrite outcrop: stand the player beside it and
+			# shoot from a three-quarter angle so rock, tag and guide card all read
+			var dep: WorldResource = _find_deposit(world)
+			if dep != null:
+				var to_ship: Vector3 = player.global_position - dep.global_position
+				to_ship.y = 0.0
+				if to_ship.length() < 0.5:
+					to_ship = Vector3(0, 0, 1)
+				to_ship = to_ship.normalized()
+				var side: Vector3 = to_ship.rotated(Vector3.UP, deg_to_rad(58.0))
+				var stand: Vector3 = dep.global_position + to_ship * 2.4 + side * 1.5
+				stand.y = world.height_at(stand.x, stand.z) + 0.05
+				player.global_position = stand
+				var cam_at: Vector3 = dep.global_position + to_ship * 3.0 + side * 5.4
+				cam_at.y = world.height_at(cam_at.x, cam_at.z) + 1.55
+				var look: Vector3 = dep.global_position + Vector3(0, 0.75, 0)
+				_shot(cam_at, look, 64.0, true)
+		"tutstart":
+			tutorial.begin(self)
+		"tutend":
+			tutorial.begin(self)
+			get_tree().create_timer(0.7).timeout.connect(func() -> void: tutorial.skip())
+		"intro":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 3.4
+		"dbgbounds":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 2.6
+			print("DBG ship aabb ", _ship_aabb())
+		"moment_ship":
+			board_ship()
+			ship.set("_cine", "")
+			ship.set("_cine_t", 9.0)
+			_on_ship_cine_end()
+			tutorial.begin(self)
+			tutorial.jump_to(9)
+		"descent1":
+			enter_space(1)
+			var ds = space
+			ds.ship.global_position = ds.target_pos + Vector3(0, 900, ds._dest_radius + 3400.0)
+			ds.begin_descent()
+		"descent2":
+			enter_space(1)
+			var ds2 = space
+			ds2.ship.global_position = ds2.target_pos + Vector3(0, 900, ds2._dest_radius + 3400.0)
+			ds2._spawn_t = 9999.0
+			ds2.begin_descent()
+		"raider1":
+			enter_space(1)
+			space.debug_spawn(2, 240.0)
+		"raider2":
+			enter_space(1)
+			space.debug_spawn(2, 62.0)
+			hud.toast("")
+			hud.set("_toast_time", 0.0)
+			hud.hide_cue_if("Controls live behind H.")
+		"raider3":
+			enter_space(1)
+			space.debug_spawn(2, 78.0)
+		"moment_space":
+			enter_space(1)
+			tutorial.begin(self)
+			tutorial.jump_to(12)
+		"modeground":
+			board_ship()
+			# skip the takeoff beat so this is a plain taxi frame
+			ship.set("_cine", "")
+			ship.set("_cine_t", 9.0)
+			ship.set("_throttle", 0.0)
+			_on_ship_cine_end()
+		"modeair":
+			board_ship()
+			ship.set("_cine", "")
+			ship.set("_cine_t", 9.0)
+			var ap := player.global_position + Vector3(0, 0, -300.0)
+			ship.global_position = Vector3(ap.x, world.height_at(ap.x, ap.z) + 120.0, ap.z)
+			ship.set("_flight_pitch", 0.05)
+			ship.set("_throttle", 0.8)
+			ship.velocity = Vector3(0, 0, -60.0)
+			_on_ship_cine_end()
+		"climb":
+			board_ship()
+			var cp := player.global_position + Vector3(0, 0, -260.0)
+			ship.global_position = Vector3(cp.x, world.height_at(cp.x, cp.z) + 560.0, cp.z)
+			ship.set("_flight_pitch", 0.34)
+			ship.set("_throttle", 1.0)
+			ship.velocity = Vector3(0, 34.0, -70.0)
+			hud.set_prompt("")
+		"space1":
+			enter_space(1)
+		"orbit1":
+			board_ship()
+			var op := player.global_position + Vector3(0, 0, -260.0)
+			ship.global_position = Vector3(op.x, world.height_at(op.x, op.z) + 700.0, op.z)
+			ship.set("_flight_pitch", 0.34)
+			ship.set("_throttle", 1.0)
+			ship.velocity = Vector3(0, 40.0, -80.0)
+		"landing1":
+			board_ship()
+			if ship != null:
+				ship.global_position.y += 7.0
+				ship.cine_freeze = 0.55
+				ship.land()
+		"takeoff1":
+			board_ship()
+			if ship != null:
+				ship.cine_freeze = 1.9
+		"takeoff2":
+			board_ship()
+			if ship != null:
+				ship.cine_freeze = 0.5
+		"intro1":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 2.6
+		"intro1b":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 4.6
+		"intro2":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 6.6
+		"intro3":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 12.2
+		"intro4":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 17.0
+		"intro5":
+			play_intro()
+			if intro != null:
+				intro.freeze_t = 23.6
+		"space":
+			enter_space(1)
+			space.set("_yaw", 0.18)
+			space.set("_throttle", 0.9)
+		"space_fight":
+			enter_space(1)
+			space.set("_yaw", 0.1)
+			space.set("_throttle", 0.7)
+			space.debug_spawn(2, 130.0)
+		"creature":
+			if not creatures.creatures.is_empty():
+				var c: Creature = creatures.creatures[0]
+				var at := c.global_position + Vector3(1.0, 0, 5.0)
+				at.y = world.height_at(at.x, at.z) + 0.2
+				player.global_position = at
+				player.velocity = Vector3.ZERO
+
+
+## Freezes the walkable world while a full-screen view is up.
+func _set_world_active(on: bool) -> void:
+	var mode := Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	player.process_mode = mode
+	creatures.process_mode = mode
+	if ship != null and is_instance_valid(ship):
+		ship.process_mode = mode
+	hud.visible = on
+	player.look_enabled = on
+	if not on:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func open_menu() -> void:
+	close_screens()
+	menu = MainMenu.new()
+	menu.name = "Menu"
+	add_child(menu)
+	menu.chosen.connect(_on_menu)
+	_set_world_active(false)
+
+
+func open_map() -> void:
+	close_screens()
+	star_map.open(destinations, seed_value)
+	_set_world_active(false)
+	audio.play("ui", -12.0, 1.0)
+
+
+func open_character() -> void:
+	close_screens()
+	if tutorial != null:
+		tutorial.notify("satchel")
+	character.refresh()
+	character.visible = true
+	_set_world_active(false)
+	audio.play("ui", -12.0, 1.0)
+
+
+func close_screens() -> void:
+	if menu != null:
+		menu.queue_free()
+		menu = null
+	star_map.close()
+	character.visible = false
+	hud.hide_all()
+	_set_world_active(true)
+
+
+func _on_menu(action: String) -> void:
+	audio.play("ui", -10.0, 1.1)
+	match action:
+		"new":
+			start_new_run()
+		"continue":
+			close_screens()
+			if saves.load_game(self):
+				hud.toast("Progress loaded")
+			else:
+				hud.toast("No save found")
+				tutorial.begin(self)
+		"map":
+			open_map()
+		"settings", "help":
+			close_screens()
+			_toggle(action)
+		"replay":
+			close_screens()
+			_replay_teaching = true
+			tutorial.begin(self)
+		"quit":
+			get_tree().quit()
+
+
+## Lift off: the cockpit flight, then touchdown on the chosen world.
+func begin_jump(index: int) -> void:
+	# the chart sets a course; it does not move him. He flies there.
+	_course = index
+	close_screens()
+	if space != null:
+		hud.toast("Course set - keep flying")
+		return
+	if ship != null and is_instance_valid(ship) and ship.flying:
+		hud.toast("Course set - climb to leave the atmosphere")
+	else:
+		hud.toast("Course set - take off and climb to reach it")
+
+
+## Orbital flight: the world is hidden, the ship flies in space, raiders come.
+## He climbs out of the sky under his own power: the world sky has already
+## darkened and the ship keeps its speed and heading into orbit.
+func _leave_atmosphere() -> void:
+	if space != null or cockpit != null or ship == null or not is_instance_valid(ship):
+		return
+	var handoff := {
+		"velocity": ship.velocity,
+		"yaw": float(ship.get("_flight_yaw")),
+		"pitch": float(ship.get("_flight_pitch")),
+	}
+	enter_space(_course, handoff)
+
+
+func enter_space(index: int, handoff: Dictionary = {}) -> void:
+	if space != null:
+		return
+	close_screens()
+	_set_world_active(false)
+	world.visible = false
+	if world.world_env != null:
+		_saved_env = world.world_env.environment
+		world.world_env.environment = null
+	creatures.visible = false
+	creatures.process_mode = Node.PROCESS_MODE_DISABLED
+	player.visual.visible = false
+	player.in_ship = true
+	if ship != null and is_instance_valid(ship):
+		ship.visible = false
+	space = SpaceScene.new()
+	space.name = "Space"
+	add_child(space)
+	var origin_p := PlanetParams.create(seed_value)
+	var dest_p := PlanetParams.create(int(destinations[index]["seed"]))
+	space.setup(index, origin_p, dest_p, handoff)
+	space.land_requested.connect(_on_space_land)
+	space.player_lost.connect(_on_space_lost)
+	space.status.connect(_on_space_status)
+	hud.visible = true
+	hud.set_space_mode(true)
+	hud.set_ship_mode("space", _ship_legend("space"))
+	# the takeoff beat fades the HUD out; entering space mid-climb must not
+	# inherit that fade, or he arrives with no instruments
+	_hud_fade(1.0, 0.25)
+	audio.set_engine(true)
+	audio.stop_ambient()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	player.look_enabled = false
+
+
+func exit_space() -> void:
+	if space == null:
+		return
+	space.queue_free()
+	space = null
+	world.visible = true
+	world.set_space_blend(0.0)
+	if world.world_env != null and _saved_env != null:
+		world.world_env.environment = _saved_env
+	creatures.visible = true
+	creatures.process_mode = Node.PROCESS_MODE_INHERIT
+	player.visual.visible = true
+	player.in_ship = false
+	player.look_enabled = true
+	if ship != null and is_instance_valid(ship):
+		ship.visible = true
+	hud.set_space_mode(false)
+	hud.set_ship_mode("", "")
+	audio.set_engine(false)
+
+
+func _on_space_land(index: int) -> void:
+	var handoff: Dictionary = {}
+	if space != null:
+		handoff = space.descent_handoff()
+	exit_space()
+	_arrive_in_atmosphere(index, handoff)
+
+
+## Coming down: the new world is already streaming while he is still falling,
+## and he is handed the ship in the air with his speed and heading, so the sky
+## he was in a moment ago is the sky he is in now.
+func _arrive_in_atmosphere(index: int, handoff: Dictionary) -> void:
+	# he is standing on the world he dived at, so the next one is what is
+	# charted: taking off again continues the journey instead of flying him
+	# back to the planet he just landed on
+	_course = (index + 1) % destinations.size()
+	var dest: Dictionary = destinations[index]
+	rebuild_world(int(dest["seed"]))
+	settings.apply(get_viewport(), world, player)
+	_set_world_active(true)
+	var v: Vector3 = handoff.get("velocity", Vector3(0, 0, -60))
+	if v.length() < 1.0:
+		v = Vector3(0, 0, -60)
+	v = v.limit_length(120.0)
+	var dir := v.normalized()
+	var at := Vector3(0.0, 0.0, 0.0)
+	# below the 640 m line that hands him back to space: he arrives on the way
+	# down, so the handover can never bounce him straight back into orbit
+	at.y = world.height_at(at.x, at.z) + 600.0
+	var yaw := atan2(-dir.x, -dir.z)
+	var pitch := asin(clampf(dir.y, -1.0, 1.0))
+	ship.enter_airborne(player, audio, at, v, yaw, pitch)
+	# the sky starts at the dark end and clears as he comes down
+	world.set_space_blend(1.0)
+	hud.set_ship_mode("atmosphere", _ship_legend("atmosphere"))
+	_hud_fade(1.0, 0.25)
+	hud.toast(String(dest["name"]) + " - atmosphere")
+	audio.set_engine(true)
+	audio.set_biome_ambience(world.planet.biome)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_space_lost() -> void:
+	exit_space()
+	# the hull is gone, and so is half of what he was carrying
+	var lost: Array[String] = []
+	for id in inventory.items.keys():
+		var have := int(inventory.items[id])
+		if have >= 2:
+			inventory.remove(String(id), have / 2)
+			lost.append(String(id))
+	if lost.is_empty():
+		hud.toast("Ship destroyed - recovered, and the hold was already empty")
+	else:
+		hud.toast("Ship destroyed - half the hold is gone with it")
+	player.health = Player.MAX_HEALTH * 0.5
+	player.shield = player.max_shield * 0.35
+	player.global_position = player.spawn_point
+	# the wreck is gone but he still has a ship: it is the one on the pad he
+	# took off from, and it has to be standing on the ground and ready to board
+	if ship != null and is_instance_valid(ship):
+		ship.velocity = Vector3.ZERO
+		ship.set("flying", false)
+		ship.visible = true
+		ship.place_on_ground()
+	audio.set_biome_ambience(world.planet.biome)
+
+
+func _on_space_status(shield: float, shield_max: float, hull: float, hull_max: float, target_m: float, _raiders: int) -> void:
+	hud.set_ship_status(shield, shield_max, hull, hull_max, target_m)
+	if space != null and space.landing_ready():
+		hud.set_prompt("F  -  BEGIN DESCENT")
+	else:
+		hud.set_prompt("")
+
+
+func _build_destinations() -> void:
+	# Earth plus ten fixed-seed worlds: the same planet every time you return
+	destinations.clear()
+	var earth := PlanetParams.create(PlanetParams.EARTH_SEED)
+	destinations.append({"seed": PlanetParams.EARTH_SEED, "name": earth.planet_name, "biome": earth.biome, "class": earth.atmosphere, "hazard": earth.hazard})
+	for i in 10:
+		var s := 7100 + i * 137
+		var p := PlanetParams.create(s)
+		destinations.append({"seed": s, "name": p.planet_name, "biome": p.biome, "class": p.atmosphere, "hazard": p.hazard})
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if player == null or world == null:
+		return
+	if space != null:
+		hud.set_mission(missions.title(), missions.objective_text(), 0.0, missions.fraction(), missions.reward_text())
+		return
+	_process_combat_capture(delta)
+
+	var flying := ship != null and is_instance_valid(ship) and ship.flying
+	if flying and space == null and cockpit == null:
+		var alt := ship.altitude()
+		world.set_space_blend(clampf((alt - 220.0) / 420.0, 0.0, 1.0))
+		if alt >= 640.0:
+			_leave_atmosphere()
+			return
+	var near_ship := ship != null and is_instance_valid(ship) and not flying and player.global_position.distance_to(ship.global_position) < 9.5
+	var prompt := ""
+	if flying:
+		prompt = ""
+	elif near_ship:
+		prompt = "F  -  BOARD SHIP"
+	elif interactor != null:
+		prompt = interactor.prompt_text()
+	hud.set_prompt(prompt)
+	if flying and ship != null and is_instance_valid(ship):
+		hud.set_ship_mode(ship.mode_name, _ship_legend(ship.mode_name))
+	else:
+		hud.set_ship_mode("", "")
+	hud.set_mine(interactor.mine_progress if interactor else 0.0)
+	var fwd := -player.camera.global_transform.basis.z
+	var heading := rad_to_deg(atan2(fwd.x, -fwd.z))
+	var ship_dist := 0.0
+	if ship != null and is_instance_valid(ship):
+		ship_dist = player.global_position.distance_to(ship.global_position)
+	hud.set_compass(heading, (ship.altitude() if flying else ship_dist))
+	# mission readout: distance follows whatever the current objective points at
+	var mdist := ship_dist
+	if missions.current_id() == "beacon" and beacon != null and is_instance_valid(beacon):
+		mdist = player.global_position.distance_to(beacon.global_position)
+	elif missions.current_id() == "hunt":
+		var nearest := 1e9
+		for c in creatures.creatures:
+			if is_instance_valid(c) and c.hostile and c.hp > 0.0:
+				nearest = minf(nearest, player.global_position.distance_to(c.global_position))
+		mdist = 0.0 if nearest > 1e8 else nearest
+	hud.set_mission(missions.title(), missions.objective_text(), mdist, missions.fraction(), missions.reward_text())
+	hud.set_exploration(float(world.mined.size()) / 30.0)
+	if audio != null:
+		audio.set_jet(player.jet_active)
+	if ship != null and is_instance_valid(ship) and ship_dist < 10.0 and not flying:
+		player.refill_oxygen(28.0 * delta)
+
+	var gh := world.height_at(player.global_position.x, player.global_position.z)
+	var camd := player.camera.global_position.distance_to(player.global_position)
+	var d := "chunks %d   -   %d fps\n%s   -   %.1f m/s   vy %.1f\npos %.1f, %.1f, %.1f   ground %.1f   dy %.1f\ncam %.1f   floor %s\ncreatures %d   -   quality %s" % [
+		world.chunks.size(), Engine.get_frames_per_second(), player.state_name(),
+		player.move_speed, player.velocity.y,
+		player.global_position.x, player.global_position.y, player.global_position.z,
+		gh, player.global_position.y - gh, camd, str(player.is_on_floor()),
+		creatures.creatures.size() if creatures else 0, settings.quality_name()
+	]
+	hud.set_debug(d)
+
+
+## The keys that matter in the context he is in, shown under the mode word.
+func _ship_legend(mode: String) -> String:
+	match mode:
+		"ground":
+			return "W/S THROTTLE   A/D STEER   SPACE BRAKE   SHIFT TAKEOFF   G GEAR   X SHIELDS   V WEAPONS   ALT LOOK"
+		"atmosphere":
+			return "W/S THROTTLE   MOUSE STEER   A/D ROLL   Q/E RUDDER   SPACE CLIMB   SHIFT BOOST   X SHIELDS   ALT LOOK"
+		_:
+			return "W/S THROTTLE   MOUSE STEER   A/D ROLL   Q/E STRAFE   SPACE THRUST   Z DAMPERS   TAB TARGET   CLICK FIRE   ALT LOOK"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if intro_video != null:
+		if (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+			_end_intro_video()
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var k: int = event.keycode
+	match k:
+		KEY_I:
+			if character.visible:
+				close_screens()
+			elif cockpit == null:
+				open_character()
+		KEY_C:
+			_toggle("craft")
+		KEY_M:
+			if cockpit == null:
+				open_map()
+		KEY_P:
+			_toggle("settings")
+		KEY_H:
+			_toggle("help")
+		KEY_F3:
+			hud.set_debug_visible(not hud.debug_label.visible)
+		KEY_F:
+			if cockpit != null:
+				pass
+			elif space != null:
+				if not space.begin_descent():
+					hud.toast("Not close enough to the planet")
+			elif ship != null and is_instance_valid(ship) and ship.flying:
+				if ship.altitude() < 14.0:
+					ship.land()
+					hud.toast("Touchdown")
+					audio.play("ui", -10.0, 0.9)
+				else:
+					hud.toast("Too high to land - descend first")
+			elif _near_ship():
+				board_ship()
+			else:
+				open_map()
+		KEY_U:
+			_toggle("upgrades")
+		KEY_ESCAPE:
+			if cockpit != null:
+				pass
+			elif hud.any_panel_open():
+				hud.hide_all()
+				_release_mouse()
+			elif character.visible or star_map.visible:
+				close_screens()
+			elif menu != null:
+				close_screens()
+			else:
+				open_menu()
+		KEY_F5:
+			if saves.save_game(self):
+				hud.toast("Progress saved")
+				audio.play("ui", -10.0, 1.1)
+			else:
+				hud.toast("Save failed")
+		KEY_F9:
+			if saves.load_game(self):
+				hud.toast("Progress loaded")
+				audio.play("ui", -10.0, 0.9)
+			else:
+				hud.toast("No save found")
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+			_number(k - KEY_1)
+		KEY_0:
+			_number(9)
+		KEY_MINUS:
+			_number(10)
+		KEY_BACKSPACE:
+			if tutorial.active:
+				tutorial.skip()
+				hud.toast("Teaching off - H has the controls")
+
+
+func _number(i: int) -> void:
+	if hud.is_open("craft"):
+		if crafting.craft(i, inventory, player):
+			audio.play("ui", -9.0, 1.2)
+		else:
+			hud.toast("Missing materials")
+			audio.play("ui", -12.0, 0.8)
+		hud.refresh_crafting(crafting, inventory)
+	elif hud.is_open("map"):
+		if i < destinations.size():
+			travel(i)
+	elif hud.is_open("upgrades"):
+		if i < upgrades.TRACKS.size():
+			var tid := String(upgrades.TRACKS[i]["id"])
+			if upgrades.cost_text(tid) == "MAX":
+				hud.toast("Already at max level")
+			elif upgrades.buy(tid, inventory):
+				audio.play("ui", -8.0, 1.3)
+			else:
+				hud.toast("Missing materials")
+				audio.play("ui", -12.0, 0.8)
+			hud.refresh_upgrades(upgrades, inventory)
+	elif hud.is_open("settings"):
+		if i < 3:
+			settings.set_quality(i)
+			settings.apply(get_viewport(), world, player)
+			hud.refresh_settings(settings)
+			hud.toast("Graphics: " + settings.quality_name())
+
+
+func _toggle(name: String) -> void:
+	var was := hud.is_open(name)
+	hud.hide_all()
+	if was:
+		_release_mouse()
+		return
+	hud.show_panel(name, true)
+	match name:
+		"inv":
+			hud.refresh_inventory()
+			if tutorial != null:
+				tutorial.notify("satchel")
+		"craft":
+			hud.refresh_crafting(crafting, inventory)
+		"craftfull":
+			inventory.add("ferrite", 40)
+			inventory.add("carbon", 30)
+			inventory.add("sodium", 18)
+			inventory.add("plating", 1)
+			inventory.add("cell", 1)
+			_toggle("craft")
+		"upgrades":
+			hud.refresh_upgrades(upgrades, inventory)
+		"map":
+			hud.set_orbital(destinations)
+		"settings":
+			hud.refresh_settings(settings)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	player.look_enabled = false
+	audio.play("ui", -12.0, 1.0)
+
+
+func _release_mouse() -> void:
+	player.look_enabled = true
+
+
+func travel(index: int) -> void:
+	var dest: Dictionary = destinations[index]
+	if ship != null and is_instance_valid(ship) and ship.flying:
+		ship.land()
+	hud.hide_all()
+	_release_mouse()
+	hud.toast("Jumping to " + String(dest["name"]))
+	audio.play("ship", -8.0, 1.0)
+	rebuild_world(int(dest["seed"]))
+	settings.apply(get_viewport(), world, player)
+
+
+func _on_crafted(id: String, message: String) -> void:
+	if id == "beacon":
+		var fwd := -player.camera.global_transform.basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized()
+		_place_beacon(player.global_position + fwd * 2.8)
+		message = "Signal beacon deployed - reach it"
+	hud.toast(message)
+	if tutorial != null:
+		tutorial.notify("craft")
+	hud.refresh_inventory()
+	if hud.is_open("upgrades"):
+		hud.refresh_upgrades(upgrades, inventory)
+
+
+func on_creature_died(kind: String, species: String, pos: Vector3) -> void:
+	if species == "stalker":
+		missions.notify_hostile_killed()
+	var amount := 3 if species == "grazer" else 5
+	inventory.add(kind, amount)
+	hud.toast("Recovered %d %s" % [amount, inventory.label_for(kind)])
+	audio.play("pickup", -10.0, 1.3)
+
+
+## --- missions, upgrades, the beacon and free flight -----------------------
+
+func _on_gained(id: String, amount: int) -> void:
+	if missions != null:
+		missions.notify_mined(id, amount)
+
+
+func _on_step(loud: bool) -> void:
+	if audio != null:
+		audio.play("footstep", -13.0 if loud else -16.0, randf_range(0.92, 1.08))
+
+
+func _on_objective_complete(_index: int, title: String, reward_text: String) -> void:
+	var c: Dictionary = MissionManager.CHAIN[_index]
+	var reward: Dictionary = c.get("reward", {})
+	for k in reward.keys():
+		inventory.add(String(k), int(reward[k]))
+	var up := String(c.get("reward_upgrade", ""))
+	if up != "":
+		upgrades.grant(up)
+	upgrades.apply(player, player.blaster)
+	hud.banner("MISSION COMPLETE")
+	hud.toast("%s  -  %s" % [title, reward_text])
+	audio.play("pickup", -6.0, 1.25)
+	hud.refresh_inventory()
+
+
+func _on_chain_complete() -> void:
+	hud.banner("MISSION CHAIN COMPLETE")
+	hud.toast("Every objective cleared. The system is yours.")
+	audio.play("pickup", -5.0, 0.9)
+
+
+func _on_upgrade_bought(_id: String, level: int, label: String) -> void:
+	upgrades.apply(player, player.blaster)
+	hud.toast("%s  level %d" % [label, level])
+	hud.refresh_inventory()
+
+
+func _place_beacon(pos: Vector3, announce: bool = true) -> void:
+	if beacon != null and is_instance_valid(beacon):
+		beacon.queue_free()
+	beacon = Beacon.new()
+	beacon.name = "SignalBeacon"
+	add_child(beacon)
+	var p := pos
+	p.y = world.height_at(p.x, p.z)
+	beacon.setup(world, p, player)
+	beacon.reached.connect(_on_beacon_reached)
+	if announce:
+		missions.notify_beacon_built()
+
+
+func _on_beacon_reached() -> void:
+	missions.notify_beacon_reached()
+	hud.toast("Signal beacon reached")
+	audio.play("pickup", -7.0, 1.1)
+
+
+## Cinematic beats own the frame: the HUD leaves while the ship moves and
+## comes back when control does.
+var _hud_tween: Tween
+## Teaching is a first-run thing. A save means he has played, so the moments
+## stay quiet until he asks for them again from the menu.
+var _replay_teaching := false
+
+
+func teaching_on() -> bool:
+	return _replay_teaching or saves == null or not saves.has_save()
+
+
+## One line, once: the keys live behind H, and now he knows.
+func point_at_help() -> void:
+	var line := "Controls live behind H."
+	hud.show_tutorial(-1, "", "H", line, 0)
+	get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.hide_cue_if(line))
+
+
+## One owner for the HUD fade, so a new fade always cancels the old one
+## instead of fighting it for the same property.
+func _hud_fade(to: float, secs: float) -> void:
+	if hud == null or hud.root == null:
+		return
+	if _hud_tween != null and _hud_tween.is_valid():
+		_hud_tween.kill()
+	_hud_tween = create_tween()
+	_hud_tween.tween_property(hud.root, "modulate:a", to, secs)
+
+
+func _on_ship_cine_begin() -> void:
+	_hud_fade(0.0, 0.3)
+
+
+func _on_ship_cine_end() -> void:
+	_hud_fade(1.0, 0.45)
+
+
+func _on_ship_landed(at: Vector3) -> void:
+	hud.toast("Touchdown")
+	if player != null and ship != null:
+		player.spawn_point = ship.global_position + Vector3(6.0, 0.0, 6.0)
+
+
+func _near_ship() -> bool:
+	return ship != null and is_instance_valid(ship) and not ship.flying and player.global_position.distance_to(ship.global_position) < 9.5
+
+
+func board_ship() -> void:
+	if ship == null or not is_instance_valid(ship):
+		return
+	close_screens()
+	ship.board(player, audio)
+	audio.set_jet(false)
+	hud.toast("Engines up - W to fly")
+
+
+var _cap_combat := ""
+var _cap_t := 0.0
+var _cap_c: Creature
+var _cap_hits := 0
+var _cap_hurt := 0
+var _cap_dead := false
+
+
+## Beacon on the ground ahead with the mission panel tracking it.
+func _capture_beacon() -> void:
+	missions.index = 1
+	missions.progress = 1
+	missions.beacon_built = true
+	var fwd := Vector3(0, 0, -1)
+	var p := player.global_position + fwd * 8.0 + Vector3(2.0, 0, 0)
+	p.y = world.height_at(p.x, p.z)
+	_place_beacon(p, false)
+	player.yaw = 0.0
+	player.pitch = 0.02
+
+
+## Airborne: the ship climbing away from the landing site, chase camera on.
+func _capture_flight() -> void:
+	board_ship()
+	var fwd := Vector3(0, 0, -1)
+	var p := player.global_position + fwd * 70.0
+	ship.global_position = Vector3(p.x, world.height_at(p.x, p.z) + 46.0, p.z)
+	ship.set("_flight_yaw", 0.4)
+	ship.set("_flight_pitch", -0.12)
+	ship.set("_throttle", 0.85)
+	ship.velocity = Vector3(0, 2.0, -30.0)
+	hud.set_prompt("W / S  THROTTLE     MOUSE  STEER     SPACE  CLIMB     F  LAND     M  ORBITAL JUMP")
+
+
+## Landed somewhere new: fly out, set down, climb out and look back at the ship.
+func _capture_land() -> void:
+	board_ship()
+	# set down on the flattest patch out there, so the hull is not half behind a crest
+	var best := Vector3(90.0, 0, -190.0)
+	var score := INF
+	for k in 24:
+		var dir := Vector3(sin(k * 0.37), 0, -cos(k * 0.37))
+		var c := player.global_position + dir * 165.0
+		var hs: Array[float] = []
+		for off in [Vector3(0, 0, -3.1), Vector3(-1.75, 0, 2.2), Vector3(1.75, 0, 2.2), Vector3(0, 0, 9.0)]:
+			hs.append(world.height_at(c.x + off.x, c.z + off.z))
+		var spread: float = hs.max() - hs.min()
+		# the steepest patch out there, which is where a hull set down badly shows
+		# it: the fit has to take the slope instead of burying a wing
+		var s2 := -spread
+		if s2 < score:
+			score = s2
+			best = c
+	var dest := best
+	var h := world.height_at(dest.x, dest.z)
+	ship.global_position = Vector3(dest.x, h + 34.0, dest.z)
+	ship.velocity = Vector3(0, -6.0, -12.0)
+	ship.land()
+	# step clear of the hull so the chase camera is not pressed into it
+	var away := (player.global_position - ship.global_position)
+	away.y = 0.0
+	away = away.normalized()
+	var stand := ship.global_position + away * 16.0
+	stand.y = world.height_at(stand.x, stand.z) + 1.2
+	player.global_position = stand
+	var to_ship := ship.global_position - player.global_position
+	player.yaw = atan2(-to_ship.x, -to_ship.z)
+	player.pitch = 0.02
+	var fit := ship.ground_fit(ship.global_position, ship.rotation.y)
+	var rb := Basis.from_euler(fit["rot"])
+	var legs := ""
+	for off in [Vector3(0, 0, -3.1), Vector3(-1.75, 0, 2.2), Vector3(1.75, 0, 2.2)]:
+		var w: Vector3 = ship.global_position + rb * off
+		legs += " %.2f" % (w.y - world.height_at(w.x, w.z))
+	print("LAND FIT pitch=%.3f roll=%.3f spread=%.2f leg_clearance=%s" % [fit["rot"].x, fit["rot"].z, score, legs])
+	hud.toast("Touchdown - 190 m from the landing site")
+
+
+## Sets up a stalker a few metres ahead and drives the fight for the frame grabber.
+func _capture_combat(view: String) -> void:
+	_cap_combat = view
+	_cap_t = 0.0
+	var th := world.planet.threat()
+	if th <= 0.0:
+		# force a hostile world for the shot
+		rebuild_world(7374)
+		settings.apply(get_viewport(), world, player)
+		close_screens()
+	var fwd := Vector3(0, 0, -1)
+	var side := Vector3(-2.1, 0, 0) if view == "combat" else Vector3(0.9, 0, 0)
+	var p := player.global_position + fwd * (5.2 if view == "combat" else 4.2) + side
+	p.y = world.height_at(p.x, p.z) + 0.1
+	_cap_c = creatures.spawn_hostile_at(p)
+	_cap_c.docile = view == "combat"
+	_cap_hits = 0
+	_cap_hurt = 0
+	_cap_dead = false
+	if not _cap_c.died.is_connected(_cap_on_died):
+		_cap_c.died.connect(_cap_on_died)
+	player.invulnerable = 9999.0 if view == "combat" else 0.0
+	if not player.blaster.hit_marker.is_connected(_cap_on_hit):
+		player.blaster.hit_marker.connect(_cap_on_hit)
+	player.yaw = 0.0
+	player.pitch = 0.08
+
+
+func _cap_on_hit(_lethal: bool) -> void:
+	_cap_hits += 1
+
+
+func _cap_on_died(_c: Creature) -> void:
+	_cap_dead = true
+
+
+func _cap_on_damaged(amount: float, _from: Vector3) -> void:
+	if amount >= 5.0:
+		_cap_hurt += 1
+
+
+func _process_combat_capture(delta: float) -> void:
+	if _cap_combat == "":
+		return
+	_cap_t += delta
+	if _cap_c == null or not is_instance_valid(_cap_c):
+		return
+	var b := player.blaster
+	var to := _cap_c.global_position + Vector3(0, 0.9 * _cap_c.size, 0)
+	var flat := Vector3(to.x - player.global_position.x, 0, to.z - player.global_position.z)
+	player.yaw = atan2(-flat.x, -flat.z)
+	var dy := to.y - player.camera.global_position.y
+	player.pitch = clampf(atan2(dy, flat.length()), -0.5, 1.0)
+	if _cap_combat == "combat":
+		# two hits in, stop firing so the frame lands on the impact
+		if _cap_t > 0.3 and _cap_hits < 2:
+			b.try_fire()
+	elif _cap_combat == "hurt":
+		pass
+	elif _cap_combat == "kill":
+		if _cap_c.hp > 0.0:
+			b.try_fire()

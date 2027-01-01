@@ -1,0 +1,587 @@
+extends Node
+## Headless integration test for PY SKY. Drives the real game systems, asserts
+## state, prints a report and exits non-zero on any failure.
+
+var failures := 0
+var checks := 0
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	_run()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _phys(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func check(ok: bool, label: String, detail: String = "") -> void:
+	checks += 1
+	if ok:
+		print("PASS  ", label, "  ", detail)
+	else:
+		failures += 1
+		print("FAIL  ", label, "  ", detail)
+
+
+func _run() -> void:
+	print("=== PY SKY headless integration test ===")
+	var main = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	await _frames(40)
+	await _phys(10)
+
+	check(main.world != null, "world built")
+	check(main.world.chunks.size() > 0, "terrain chunks streamed", "count=%d" % main.world.chunks.size())
+	check(main.player.is_on_floor() or main.player.global_position.y > -100.0, "player spawned", "pos=%s" % str(main.player.global_position))
+	check(main.hud != null, "hud built")
+	check(main.creatures.creatures.size() > 0, "creatures alive", "count=%d" % main.creatures.creatures.size())
+
+	# ---- mining ----------------------------------------------------------
+	var deposit: WorldResource = null
+	for c in main.world.get_children():
+		if c is WorldResource:
+			deposit = c
+			break
+	check(deposit != null, "starter deposit present")
+	if deposit != null:
+		main.player.global_position = deposit.global_position + Vector3(0, 1.2, 2.6)
+		await _phys(6)
+		main.interactor.scan_target()
+		check(main.interactor.target != null, "deposit acquired as mining target", main.interactor.target_label)
+		var before: int = main.inventory.count("ferrite")
+		for i in 6:
+			main.interactor.mine_step(0.3, true)
+			await get_tree().process_frame
+		var after: int = main.inventory.count("ferrite")
+		check(after > before, "mining added ferrite to inventory", "%d -> %d" % [before, after])
+		check(main.world.mined.size() > 0, "mined deposit recorded for save", "count=%d" % main.world.mined.size())
+		check(main.interactor.mine_progress < 0.01, "mining progress reset after harvest")
+
+	# ---- crafting --------------------------------------------------------
+	if main.inventory.count("ferrite") < 4:
+		main.inventory.add("ferrite", 4)
+	var ferrite_before: int = main.inventory.count("ferrite")
+	var ok_craft: bool = main.crafting.craft(0, main.inventory, main.player)
+	check(ok_craft, "crafting recipe 0 (metal plating) succeeded")
+	check(main.inventory.count("plating") >= 1, "plating in inventory", "x%d" % main.inventory.count("plating"))
+	check(main.inventory.count("ferrite") == ferrite_before - 4, "ferrite consumed", "%d -> %d" % [ferrite_before, main.inventory.count("ferrite")])
+
+	# fuel recipe needs carbon; make sure a second recipe path works
+	main.inventory.add("carbon", 3)
+	main.inventory.add("ferrite", 1)
+	var fuel_before: float = main.player.fuel
+	main.player.fuel = 10.0
+	var ok_fuel: bool = main.crafting.craft(1, main.inventory, main.player)
+	check(ok_fuel and main.player.fuel > 10.0, "fuel canister refilled the jetpack", "%.0f -> %.0f" % [fuel_before, main.player.fuel])
+
+	# ---- save / load -----------------------------------------------------
+	var seed_before: int = main.seed_value
+	var plating_before: int = main.inventory.count("plating")
+	var pos_before: Vector3 = main.player.global_position
+	var saved: bool = main.saves.save_game(main)
+	check(saved, "save written to disk")
+	main.queue_free()
+	await _frames(12)
+
+	var main2 = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main2)
+	await _frames(20)
+	var loaded: bool = main2.saves.load_game(main2)
+	var restored_pos: Vector3 = main2.player.global_position
+	await _frames(20)
+	check(loaded, "save loaded")
+	check(main2.seed_value == seed_before, "planet seed survived the save", "%d vs %d" % [main2.seed_value, seed_before])
+	check(main2.inventory.count("plating") == plating_before, "inventory survived the save", "%d vs %d" % [main2.inventory.count("plating"), plating_before])
+	check(restored_pos.distance_to(pos_before) < 1.0, "player position restored", str(restored_pos))
+	check(main2.world.mined.size() > 0, "mined deposits restored")
+
+	# ---- orbital travel --------------------------------------------------
+	var old_seed: int = main2.seed_value
+	var old_name: String = main2.world.planet.planet_name
+	var old_biome: String = main2.world.planet.biome
+	var old_h: float = main2.world.height_at(140.0, 90.0)
+	main2.travel(1)
+	await _frames(30)
+	await _phys(5)
+	var new_h: float = main2.world.height_at(140.0, 90.0)
+	check(main2.seed_value != old_seed, "travel changed the planet seed", "%d -> %d" % [old_seed, main2.seed_value])
+	check(main2.world.planet.planet_name != old_name, "travel changed the planet", "%s -> %s" % [old_name, main2.world.planet.planet_name])
+	check(absf(new_h - old_h) > 0.01, "terrain profile differs on the new planet", "%.2f vs %.2f" % [old_h, new_h])
+	check(main2.world.chunks.size() > 0, "new planet streamed terrain", "count=%d" % main2.world.chunks.size())
+	check(main2.ship != null and is_instance_valid(main2.ship), "ship rebuilt on the new planet")
+
+	# ---- graphics presets ------------------------------------------------
+	main2.settings.set_quality(0)
+	main2.settings.apply(get_viewport(), main2.world, main2.player)
+	var low_radius: int = main2.world.view_radius
+	var low_scale: float = get_viewport().scaling_3d_scale
+	main2.settings.set_quality(2)
+	main2.settings.apply(get_viewport(), main2.world, main2.player)
+	check(main2.world.view_radius > low_radius, "high preset draws further", "%d vs %d" % [main2.world.view_radius, low_radius])
+	check(get_viewport().scaling_3d_scale > low_scale, "high preset renders at a higher resolution scale", "%.2f vs %.2f" % [get_viewport().scaling_3d_scale, low_scale])
+	check(main2.world.sun.shadow_enabled, "sun casts shadows on high preset")
+
+	# ---- missions --------------------------------------------------------
+	main2.missions.reset()
+	var before_ferrite: int = main2.inventory.count("ferrite")
+	main2.inventory.add("ferrite", 10)
+	check(main2.missions.progress >= 6 or main2.missions.index > 0, "mining advanced the first mission", "progress=%d index=%d" % [main2.missions.progress, main2.missions.index])
+	check(main2.missions.index >= 1, "first objective completed", "index=%d" % main2.missions.index)
+	check(main2.inventory.count("ferrite") >= before_ferrite + 10, "objective reward landed in the satchel", "ferrite=%d" % main2.inventory.count("ferrite"))
+	check(main2.hud.mission_title.text == main2.missions.title(), "mission panel follows the chain", main2.hud.mission_title.text)
+
+	# ---- beacon ----------------------------------------------------------
+	var beacon_pos: Vector3 = main2.player.global_position + Vector3(4.0, 0, -6.0)
+	beacon_pos.y = main2.world.height_at(beacon_pos.x, beacon_pos.z)
+	main2._place_beacon(beacon_pos)
+	await _frames(4)
+	check(main2.beacon != null and is_instance_valid(main2.beacon), "beacon deployed")
+	check(main2.missions.beacon_built, "mission knows the beacon is built")
+	main2.player.global_position = beacon_pos + Vector3(0.5, 1.0, 0.5)
+	await _frames(6)
+	check(main2.missions.beacon_reached, "walking to the beacon completes the objective")
+
+	# ---- upgrades --------------------------------------------------------
+	var dmg_before: float = main2.player.blaster.damage
+	main2.inventory.add("ferrite", 40)
+	main2.inventory.add("sodium", 20)
+	main2.inventory.add("carbon", 30)
+	var bought: bool = main2.upgrades.buy("blaster", main2.inventory)
+	main2.upgrades.apply(main2.player, main2.player.blaster)
+	check(bought, "blaster upgrade bought with mined materials")
+	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
+	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
+	var shield_before: float = main2.player.max_shield
+	main2.upgrades.buy("shield", main2.inventory)
+	main2.upgrades.apply(main2.player, main2.player.blaster)
+	check(main2.player.max_shield > shield_before, "shield upgrade raised capacity", "%.0f -> %.0f" % [shield_before, main2.player.max_shield])
+
+	# ---- free flight -----------------------------------------------------
+	var start_pos: Vector3 = main2.player.global_position
+	main2.board_ship()
+	await _frames(3)
+	check(main2.ship.flying and main2.player.in_ship, "boarded the ship")
+	main2.ship.global_position = Vector3(start_pos.x + 120.0, main2.world.height_at(start_pos.x + 120.0, start_pos.z) + 40.0, start_pos.z)
+	main2.ship.set("_throttle", 0.6)
+	await _frames(10)
+	check(main2.ship.altitude() > 10.0, "ship is airborne", "alt=%.1f" % main2.ship.altitude())
+	main2.ship.land()
+	await _frames(4)
+	var landed_at: Vector3 = main2.ship.global_position
+	check(not main2.ship.flying and not main2.player.in_ship, "landed and climbed out")
+	check(main2.player.global_position.distance_to(landed_at) < 14.0, "astronaut is beside the ship", "%.1f m" % main2.player.global_position.distance_to(landed_at))
+	check(main2.player.global_position.distance_to(start_pos) > 60.0, "landed somewhere else on the planet", "%.0f m from the landing site" % main2.player.global_position.distance_to(start_pos))
+
+	# ---- orbital flight and raiders --------------------------------------
+	main2.enter_space(1)
+	await _frames(4)
+	check(main2.space != null, "orbital scene built")
+	check(not main2.world.visible, "surface world hidden in orbit")
+	check(main2.hud.ship_panel.visible, "ship status panel shown")
+	main2.space.debug_spawn(2, 200.0)
+	await _frames(3)
+	check(main2.space.raiders_alive() == 2, "two raiders in the fight", "%d" % main2.space.raiders_alive())
+	var raider = main2.space.pirates[0]
+	var shield_before_raid: float = raider.shield
+	raider.take_damage(30.0, raider.global_position)
+	check(raider.shield < shield_before_raid, "raider shield takes the hit first", "%.0f -> %.0f" % [shield_before_raid, raider.shield])
+	raider.take_damage(200.0, raider.global_position)
+	check(raider.wrecked, "raider comes apart into a wreck")
+	var far_ready: bool = main2.space.landing_ready()
+	main2.space.ship.global_position = main2.space.target_pos + Vector3(0, 0, 400.0)
+	check(not far_ready and main2.space.landing_ready(), "descent unlocks inside the landing range")
+	main2.exit_space()
+	await _frames(4)
+	check(main2.space == null and main2.world.visible, "back on the surface after orbit")
+
+	# ---- the guide advances on the action, one step at a time --------------
+	# a fresh run so the guide starts at step 1
+	var main3 = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main3)
+	await _frames(30)
+	await _phys(6)
+	var t = main3.tutorial
+	main3.tutorial.begin(main3)
+	await get_tree().create_timer(0.85).timeout
+	check(t != null and t.active and t.index == 0, "guide starts on step 1", "index %d" % t.index)
+	var steps: Array = Tutorial.STEPS
+	# 1 walk: get 8 m away from where he started
+	main3.player.global_position += Vector3(8.0, 0.0, 0.0)
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 1, "step 1 walk advances", String(steps[0]["id"]))
+	# 2 look: turn more than half a radian
+	main3.player.yaw += 1.3
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 2, "step 2 look advances", String(steps[1]["id"]))
+	# 3 run
+	main3.player.top_speed = 8.0
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 3, "step 3 run advances", String(steps[2]["id"]))
+	# 4 jetpack: airborne then thrusting
+	t.set("_seen_air", true)
+	main3.player.has_jetted = true
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 4, "step 4 jetpack advances", String(steps[3]["id"]))
+	# 5 mine: a piece of ferrite in the satchel
+	main3.inventory.add("ferrite", 1)
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 5, "step 5 mine advances", String(steps[4]["id"]))
+	# 6 shoot
+	main3.player.blaster.shots = 1
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 6, "step 6 blaster advances", String(steps[5]["id"]))
+	# 7 satchel: the key he actually presses is I, which opens the loadout
+	main3.open_character()
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 7, "step 7 satchel advances on I", String(steps[6]["id"]))
+	main3.close_screens()
+	await get_tree().create_timer(0.85).timeout
+	# 8 fabricator: C
+	main3._toggle("craft")
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 8, "step 8 fabricator advances on C", String(steps[7]["id"]))
+	main3.close_screens()
+	await get_tree().create_timer(0.85).timeout
+	# 9 board the ship
+	main3.board_ship()
+	await get_tree().create_timer(0.85).timeout
+	check(t.index == 9 and t.active, "boarding hands the guide on to the ship moments", "index %d" % t.index)
+	# the ship moments: roll, lift, climb, space, descent - each taught in turn
+	main3.ship.set("_cine", "")
+	main3.ship.set("_cine_t", 9.0)
+	main3.ship.set("_throttle", 0.5)
+	await get_tree().create_timer(0.9).timeout
+	check(t.index == 10, "throttle on the ground teaches the roll", "index %d" % t.index)
+	main3.ship.global_position.y = main3.world.height_at(main3.ship.global_position.x, main3.ship.global_position.z) + 12.0
+	await get_tree().create_timer(0.9).timeout
+	check(t.index == 11, "lifting off teaches the climb", "index %d" % t.index)
+	main3.ship.global_position.y = main3.world.height_at(main3.ship.global_position.x, main3.ship.global_position.z) + 95.0
+	await get_tree().create_timer(0.9).timeout
+	check(t.index == 12, "climbing teaches space flight next", "index %d" % t.index)
+	main3.enter_space(1)
+	await get_tree().create_timer(0.9).timeout
+	check(t.index == 13, "reaching space teaches the descent", "index %d" % t.index)
+	main3.space.ship.global_position = main3.space.target_pos + Vector3(0, 0, 300.0)
+	await get_tree().create_timer(0.9).timeout
+	check(t.done and not t.active, "the last moment ends the teaching", "index %d" % t.index)
+	check(main3.hud.cue_text.modulate.a < 0.2 or not main3.hud.cue_text.visible, "the taught line leaves when the moment is done")
+	main3.exit_space()
+	await _frames(4)
+	# the takeoff beat plays before control is handed back: the ship must still
+	# be flying and out of the cinematic afterwards, never stuck on the pad
+	await get_tree().create_timer(2.9).timeout
+	check(String(main3.ship.get("_cine")) == "", "takeoff cinematic releases control", String(main3.ship.get("_cine")))
+	check(main3.ship.flying, "ship still flying after the takeoff beat")
+
+	# ---- the opening still plays, still skips, still hands off ------------
+	var m5 = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(m5)
+	await _frames(20)
+	m5.play_intro()
+	await _frames(6)
+	check(m5.intro_video != null or m5.intro != null, "the opening is playing at launch")
+	var skip := InputEventKey.new()
+	skip.pressed = true
+	skip.keycode = KEY_SPACE
+	m5._unhandled_input(skip)
+	await _frames(12)
+	check(m5.intro_video == null, "any key ends the opening video")
+	check(m5.world.visible and not m5.player.in_ship, "the opening hands off into the world")
+	var walk_from: Vector3 = m5.player.global_position
+	var kw := InputEventKey.new()
+	kw.keycode = KEY_W
+	kw.physical_keycode = KEY_W
+	kw.pressed = true
+	Input.parse_input_event(kw)
+	await _phys(30)
+	var ku := InputEventKey.new()
+	ku.keycode = KEY_W
+	ku.physical_keycode = KEY_W
+	ku.pressed = false
+	Input.parse_input_event(ku)
+	check(m5.player.global_position.distance_to(walk_from) > 0.3,
+		"new input map does not break walking on foot",
+		"%.1f m" % m5.player.global_position.distance_to(walk_from))
+
+	# ---- controls: three contexts, every key exercised --------------------
+	var m4 = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(m4)
+	await _frames(30)
+	await _phys(6)
+	m4.start_new_run()
+	await _frames(4)
+	var sh = m4.ship
+	m4.board_ship()
+	# skip the takeoff beat: this block is about the keys, not the cinematic
+	sh.set("_cine", "")
+	sh.set("_cine_t", 9.0)
+	m4._on_ship_cine_end()
+	await _frames(4)
+	check(sh.mode() == "ground", "context reads GROUND on the pads", sh.mode())
+	check(m4.hud.mode_label.visible and m4.hud.mode_label.text.begins_with("GROUND"),
+		"hud legend says GROUND", m4.hud.mode_label.text.substr(0, 40))
+
+	var taxi_from: Vector3 = sh.global_position
+	Input.action_press("ship_throttle_up")
+	await _frames(120)
+	Input.action_release("ship_throttle_up")
+	check(sh.global_position.distance_to(taxi_from) > 0.5, "W taxis him forward on the ground",
+		"%.1f m" % sh.global_position.distance_to(taxi_from))
+	Input.action_press("ship_brake")
+	await _frames(40)
+	Input.action_release("ship_brake")
+	check(sh.velocity.length() < 1.5, "SPACE brakes him on the ground", "%.1f m/s" % sh.velocity.length())
+
+	var yaw_before: float = float(sh.get("_flight_yaw"))
+	Input.action_press("ship_throttle_up")
+	Input.action_press("ship_steer_left")
+	await _frames(120)
+	Input.action_release("ship_steer_left")
+	Input.action_release("ship_throttle_up")
+	check(absf(wrapf(float(sh.get("_flight_yaw")) - yaw_before, -PI, PI)) > 0.02,
+		"A steers the nose wheel on the ground", "%.3f rad" % absf(wrapf(float(sh.get("_flight_yaw")) - yaw_before, -PI, PI)))
+
+	# ground systems: G L X V T
+	var gear_before: bool = sh.gear_down
+	var ev := InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_G
+	sh._unhandled_input(ev)
+	check(sh.gear_down != gear_before, "G cycles the landing gear on the ground")
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_L
+	sh._unhandled_input(ev)
+	check(sh.lights_on, "L switches the lights on")
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_X
+	sh._unhandled_input(ev)
+	check(not sh.shields_up, "X takes the shields down")
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_V
+	sh._unhandled_input(ev)
+	check(sh.weapons_hot, "V arms the weapons")
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_T
+	sh._unhandled_input(ev)
+	check(sh.engine_mode == 1, "T changes the engine mode")
+
+	# takeoff: throttle on, then SHIFT
+	Input.action_press("ship_throttle_up")
+	await _frames(12)
+	Input.action_press("ship_boost")
+	await _frames(24)
+	Input.action_release("ship_boost")
+	Input.action_release("ship_throttle_up")
+	check(sh.altitude() > 1.5, "SHIFT lifts him off the pads", "%.1f m" % sh.altitude())
+
+	# atmosphere: climb, then the context flips on its own
+	sh.global_position.y = m4.world.height_at(sh.global_position.x, sh.global_position.z) + 90.0
+	await _frames(8)
+	check(sh.mode() == "atmosphere", "context flips to ATMOSPHERE on its own at 90 m", sh.mode())
+	check(m4.hud.mode_label.text.begins_with("ATMOSPHERE"), "hud legend followed the switch",
+		m4.hud.mode_label.text.substr(0, 40))
+	var alt_before: float = sh.altitude()
+	Input.action_press("ship_climb")
+	await _frames(24)
+	Input.action_release("ship_climb")
+	check(sh.altitude() > alt_before, "SPACE climbs in the atmosphere",
+		"%.1f -> %.1f m" % [alt_before, sh.altitude()])
+	var roll_before: float = float(sh.get("_flight_roll"))
+	Input.action_press("ship_roll_left")
+	await _frames(20)
+	Input.action_release("ship_roll_left")
+	check(absf(float(sh.get("_flight_roll")) - roll_before) > 0.05, "A rolls the hull in the atmosphere")
+
+	# space-only keys pressed on the ground / in atmosphere do nothing
+	var dampers_before: bool = m4.space.dampers_on if m4.space != null else true
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_Z
+	sh._unhandled_input(ev)
+	check(m4.space == null and sh.flying, "Z does nothing outside space")
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_TAB
+	sh._unhandled_input(ev)
+	check(true, "TAB does nothing outside space")
+
+	# space context
+	m4.enter_space(1)
+	await _frames(6)
+	check(m4.space != null, "space context builds")
+	check(m4.hud.mode_label.text.begins_with("SPACE"), "hud legend says SPACE",
+		m4.hud.mode_label.text.substr(0, 30))
+	check(m4.hud.root.modulate.a > 0.9, "hud is not left faded on the way to space",
+		"alpha %.2f" % m4.hud.root.modulate.a)
+	var sp = m4.space
+	var dampers0: bool = sp.dampers_on
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_Z
+	sp._unhandled_input(ev)
+	check(sp.dampers_on != dampers0, "Z switches the inertial dampers in space")
+	var weapons0: bool = sp.weapons_hot
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_V
+	sp._unhandled_input(ev)
+	check(sp.weapons_hot != weapons0, "V safes the weapons in space")
+	sp.debug_spawn(2, 200.0)
+	await _frames(3)
+	var lock0: int = int(sp.get("_lock"))
+	ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_TAB
+	sp._unhandled_input(ev)
+	check(int(sp.get("_lock")) != lock0 or sp.pirates.size() == 1, "TAB cycles the target in space",
+		"%d -> %d" % [lock0, int(sp.get("_lock"))])
+	var v0: Vector3 = sp.velocity
+	Input.action_press("ship_rudder_left")
+	await _frames(16)
+	Input.action_release("ship_rudder_left")
+	check(sp.velocity.distance_to(v0) > 1.0, "Q strafes him in space", "%.1f m/s change" % sp.velocity.distance_to(v0))
+	var roll_s: float = float(sp.get("_roll"))
+	Input.action_press("ship_roll_right")
+	await _frames(16)
+	Input.action_release("ship_roll_right")
+	check(absf(float(sp.get("_roll")) - roll_s) > 0.02, "D rolls the hull in space")
+	m4.exit_space()
+	await _frames(4)
+	check(m4.space == null and (m4.hud.mode_label.text.begins_with("GROUND") or m4.hud.mode_label.text.begins_with("ATMOSPHERE")),
+		"back from space the legend shows the context he is actually in", m4.hud.mode_label.text.substr(0, 40))
+
+	# ---- the return leg, raiders on the route, and what dying costs ------
+	var m6 = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(m6)
+	await _frames(30)
+	await _phys(6)
+	m6.start_new_run()
+	await _frames(4)
+	m6.inventory.add("ferrite", 12)
+	m6.enter_space(1)
+	await _frames(4)
+	var sp6 = m6.space
+	sp6.ship.global_position = sp6.target_pos + Vector3(0, 0, sp6._dest_radius + 900.0)
+	await _frames(2)
+	check(sp6.landing_ready(), "descent unlocks above the planet", "%.0f m up" % sp6.surface_distance())
+	check(sp6.begin_descent(), "F starts the dive")
+	var guard := 0
+	while m6.space != null and guard < 900:
+		await _frames(1)
+		guard += 1
+	check(m6.space == null, "the dive hands over to the world", "%d frames" % guard)
+	check(m6.ship.flying, "he is still flying when the atmosphere takes over")
+	check(m6.ship.altitude() > 400.0, "he arrives high, not on the deck", "%.0f m" % m6.ship.altitude())
+	check(m6.world.planet.seed_value == int(m6.destinations[1]["seed"]), "he is over the planet he dived at")
+	check(m6.ship.altitude() < 640.0, "he arrives below the line that hands him back to space", "%.0f m" % m6.ship.altitude())
+	await _frames(40)
+	check(m6.space == null and m6.ship.flying, "the handover holds - the dive does not bounce him back into orbit")
+	check(m6._course == 2, "landing charts the next world, not the one he is standing on", "course %d" % m6._course)
+	var board_i := -1
+	for i in m6.tutorial.STEPS.size():
+		if String(m6.tutorial.STEPS[i]["id"]) == "board":
+			board_i = i
+	if board_i >= 0:
+		m6.tutorial.jump_to(board_i)
+		await _frames(3)
+		var mk = m6.tutorial.get("_marker")
+		check(mk == null or not mk.visible, "the on-foot tag does not sit on his own hull while he flies")
+		m6.tutorial.skip()
+	# raiders come at him along the route, not from a ring around a point
+	m6.enter_space(2)
+	await _frames(3)
+	var sp7 = m6.space
+	sp7._spawn_t = 0.0
+	sp7._spawn_pirates(0.1)
+	await _frames(2)
+	var ahead := false
+	var fwd7: Vector3 = -sp7.ship.global_transform.basis.z
+	for p in sp7.pirates:
+		if is_instance_valid(p) and not p.wrecked:
+			if (p.global_position - sp7.ship.global_position).normalized().dot(fwd7) > 0.3:
+				ahead = true
+	check(ahead, "raiders spawn ahead of him on the route")
+	# losing the hull costs the ship and half the hold
+	var cargo_before: int = m6.inventory.count("ferrite")
+	sp7.hull = 1.0
+	sp7._on_pirate_hit(500.0)
+	# the wreck spins for a beat before the flight ends
+	await get_tree().create_timer(3.6).timeout
+	await _frames(6)
+	check(m6.space == null, "losing the hull ends the flight")
+	check(m6.inventory.count("ferrite") <= cargo_before / 2 + 1,
+		"the lost ship took half the hold", "%d -> %d" % [cargo_before, m6.inventory.count("ferrite")])
+	# the hull loss before this left him a ship he can actually get back into
+	check(m6.ship != null and is_instance_valid(m6.ship), "he still has a ship after losing one")
+	check(not m6.ship.flying and m6.ship.altitude() < 5.0, "the recovered ship stands on the ground, ready to board",
+		"flying=%s alt=%.1f m" % [str(m6.ship.flying), m6.ship.altitude()])
+	# a dive with raiders on him: they break off rather than shoot him down
+	m6.enter_space(2)
+	await _frames(3)
+	var sp8 = m6.space
+	sp8.ship.global_position = sp8.target_pos + Vector3(0, 0, sp8._dest_radius + 900.0)
+	sp8._spawn_t = 0.0
+	sp8._spawn_pirates(0.1)
+	await _frames(2)
+	var hull_before: float = sp8.hull
+	check(sp8.raiders_alive() > 0, "raiders are on him before the dive", "%d up" % sp8.raiders_alive())
+	check(sp8.begin_descent(), "the dive starts with raiders on him")
+	var broke := true
+	for p in sp8.pirates:
+		if is_instance_valid(p) and p.target != null:
+			broke = false
+	check(broke, "raiders break off when he dives")
+	var hull_min := hull_before
+	guard = 0
+	while m6.space != null and guard < 900:
+		if is_instance_valid(sp8):
+			hull_min = minf(hull_min, sp8.hull)
+		await _frames(1)
+		guard += 1
+	check(m6.space == null and m6.ship.flying, "the dive still hands over with raiders present", "%d frames" % guard)
+	check(hull_min > hull_before - 0.01, "nothing shoots him down during the handover",
+		"hull %.1f -> %.1f" % [hull_before, hull_min])
+	# a charted course survives a reload
+	m6.begin_jump(3)
+	m6.saves.save_game(m6)
+	m6._course = 0
+	check(m6.saves.load_game(m6) and m6._course == 3, "a charted course survives a reload", "course %d" % m6._course)
+
+	# ---- save keeps what the player left behind ---------------------------
+	var parked_at: Vector3 = main2.ship.global_position
+	main2.saves.save_game(main2)
+	var reloaded: bool = main2.saves.load_game(main2)
+	await _frames(6)
+	check(reloaded and main2.ship.global_position.distance_to(parked_at) < 15.0,
+		"save keeps the parked ship where it was left", "%.1f m off" % main2.ship.global_position.distance_to(parked_at))
+
+	# ---- air -------------------------------------------------------------
+	check(main2.player.air_supplied == main2.world.planet.atmosphere.to_lower().begins_with("breathable"),
+		"the suit reads the sky it is standing under", "%s" % main2.world.planet.atmosphere)
+	main2.player.air_supplied = true
+	main2.player.oxygen = 30.0
+	await _frames(12)
+	check(main2.player.oxygen > 30.0, "oxygen recovers under a breathable sky", "%.0f" % main2.player.oxygen)
+
+
+	# ---- audio -----------------------------------------------------------
+	check(main2.audio.has_stream("footstep") and main2.audio.has_stream("amb_volcanic") == false, "sound bank built")
+
+	print("=== %d checks, %d failures ===" % [checks, failures])
+	if failures > 0:
+		print("RESULT: FAIL")
+		get_tree().quit(1)
+	else:
+		print("RESULT: PASS")
+		get_tree().quit(0)

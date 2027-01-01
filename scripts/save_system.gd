@@ -1,0 +1,96 @@
+class_name SaveSystem
+extends Node
+## JSON save in the user data folder: planet, position, vitals, satchel and
+## which deposits have already been mined.
+
+const SAVE_PATH := "user://pysky_save.json"
+const VERSION := 1
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func save_game(main) -> bool:
+	var data := {
+		"version": VERSION,
+		"seed": main.seed_value,
+		"course": main._course,
+		"planet": main.world.planet.planet_name,
+		"biome": main.world.planet.biome,
+		"quality": main.settings.quality,
+		"position": [main.player.global_position.x, main.player.global_position.y, main.player.global_position.z],
+		"health": main.player.health,
+		"fuel": main.player.fuel,
+		"inventory": main.inventory.to_dict(),
+		"mined": main.world.mined.keys(),
+		"missions": main.missions.to_dict(),
+		"upgrades": main.upgrades.to_dict(),
+		"saved_at": Time.get_datetime_string_from_system(),
+	}
+	# the ship and a built beacon are things the player left somewhere, so they
+	# have to come back where they were left
+	if main.ship != null and is_instance_valid(main.ship):
+		data["ship"] = [main.ship.global_position.x, main.ship.global_position.y, main.ship.global_position.z]
+		data["ship_yaw"] = main.ship.rotation.y
+	if main.beacon != null and is_instance_valid(main.beacon):
+		data["beacon_at"] = [main.beacon.global_position.x, main.beacon.global_position.y, main.beacon.global_position.z]
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data, "  "))
+	f.close()
+	return true
+
+
+func read_save() -> Dictionary:
+	if not has_save():
+		return {}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return {}
+	var text := f.get_as_text()
+	f.close()
+	var parsed = JSON.parse_string(text)
+	if parsed is Dictionary:
+		return parsed
+	return {}
+
+
+func load_game(main) -> bool:
+	var data := read_save()
+	if data.is_empty():
+		return false
+	main.seed_value = int(data.get("seed", main.seed_value))
+	main._course = int(data.get("course", main._course))
+	main.settings.set_quality(int(data.get("quality", 1)))
+	main.rebuild_world(main.seed_value)
+	main.world.mined.clear()
+	var mined_list = data.get("mined", [])
+	if mined_list is Array:
+		for m in mined_list:
+			main.world.mined[String(m)] = true
+	# regenerate the streamed chunks so already-mined deposits stay gone
+	main.world.clear_chunks()
+	main.inventory.from_dict(data.get("inventory", {}))
+	if data.has("missions"):
+		main.missions.from_dict(data["missions"])
+	if data.has("upgrades"):
+		main.upgrades.from_dict(data["upgrades"])
+		main.upgrades.apply(main.player, main.player.blaster)
+	var sp = data.get("ship", null)
+	if sp is Array and sp.size() == 3 and main.ship != null and is_instance_valid(main.ship):
+		main.ship.global_position = Vector3(float(sp[0]), float(sp[1]), float(sp[2]))
+		main.ship.rotation.y = float(data.get("ship_yaw", main.ship.rotation.y))
+		main.ship.place_on_ground()
+	var bp = data.get("beacon_at", null)
+	if bp is Array and bp.size() == 3 and main.missions.beacon_built and not main.missions.beacon_reached:
+		main._place_beacon(Vector3(float(bp[0]), float(bp[1]), float(bp[2])), false)
+	var pos = data.get("position", null)
+	if pos is Array and pos.size() == 3:
+		main.player.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+	main.player.health = float(data.get("health", 100.0))
+	main.player.fuel = float(data.get("fuel", 100.0))
+	main.player.health_changed.emit(main.player.health, main.player.MAX_HEALTH)
+	main.player.fuel_changed.emit(main.player.fuel, main.player.MAX_FUEL)
+	return true

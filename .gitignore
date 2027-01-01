@@ -1,1 +1,5 @@
-# PY SKY
+# Godot's import cache and exported builds are not source
+.godot/
+build/
+*.tmp
+.DS_Store
