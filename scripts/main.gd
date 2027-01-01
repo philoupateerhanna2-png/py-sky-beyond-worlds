@@ -10,6 +10,7 @@ var crafting: Crafting
 var missions: MissionManager
 var upgrades: Upgrades
 var beacon: Beacon
+var site: Site
 var settings: GameSettings
 var saves: SaveSystem
 var audio: AudioSynth
@@ -400,6 +401,7 @@ func rebuild_world(p_seed: int) -> void:
 	ship.took_off.connect(_on_ship_took_off)
 	ship.cine_begin.connect(_on_ship_cine_begin)
 	ship.cine_end.connect(_on_ship_cine_end)
+	_place_site(spawn)
 	# a death puts him back beside the ship, so the ship is what the spawn
 	# point follows rather than the spot the world first started him at
 	player.spawn_point = ship.global_position + Vector3(6.0, 0.0, 6.0)
@@ -576,6 +578,35 @@ func capture_view(view: String) -> void:
 		# wall time, so the real five-second hold is gone before the shot
 		get_tree().create_timer(0.4).timeout.connect(func() -> void:
 			hud.say_once(missions.hint(), "", 600.0))
+		return
+	if view == "site":
+		if site != null and is_instance_valid(site):
+			var sp := site.global_position
+			# stand where the outpost is actually in sight: sample a ring and
+			# take the first spot whose straight line to it clears the ground
+			var best := sp + Vector3(0, 0, 12)
+			var found := false
+			for k in 12:
+				var a := TAU * float(k) / 12.0
+				var stand := sp + Vector3(cos(a), 0, sin(a)) * 11.0
+				stand.y = world.height_at(stand.x, stand.z) + 1.2
+				var clear := true
+				for j in range(1, 6):
+					var t := float(j) / 6.0
+					var mid := stand.lerp(sp + Vector3(0, 2.2, 0), t)
+					if world.height_at(mid.x, mid.z) > mid.y - 0.2:
+						clear = false
+						break
+				if clear:
+					best = stand
+					found = true
+					break
+			player.global_position = best
+			player.velocity = Vector3.ZERO
+			# face() looks away from the vector it is given, so hand it the
+			# direction from the outpost back to the camera
+			player.face(best - sp)
+			player.pitch = -0.05 if found else -0.12
 		return
 	if view == "chaindone":
 		missions.index = MissionManager.CHAIN.size()
@@ -957,7 +988,7 @@ func _on_touch_panel(name: String) -> void:
 
 func open_map() -> void:
 	close_screens()
-	star_map.open(destinations, seed_value, visited, missions.chart_range)
+	star_map.open(destinations, seed_value, visited, missions.chart_range, missions.sites_looted)
 	_set_world_active(false)
 	audio.play("ui_move", -12.0, 1.0)
 
@@ -1337,6 +1368,20 @@ func _process(delta: float) -> void:
 		hud.set_beacon_waypoint(bdelta, Vector2(tb.x, tb.z).length())
 	else:
 		hud.clear_beacon_waypoint()
+	# the outpost speaks only when he is close to it: it is a find, not a chore
+	if site != null and is_instance_valid(site):
+		var ts := site.global_position - player.global_position
+		var sd := Vector2(ts.x, ts.z).length()
+		if sd < 150.0:
+			hud.set_site_waypoint(wrapf(rad_to_deg(atan2(ts.x, -ts.z)) - heading, -180.0, 180.0), sd, site.looted)
+			var to_cache := site.cache_position - player.camera.global_position
+			var look := (-player.camera.global_transform.basis.z).dot(to_cache.normalized())
+			if not site.looted and to_cache.length() < Site.CACHE_REACH and look > 0.8 and Touch.down(KEY_E):
+				site.open_cache()
+		else:
+			hud.clear_site_waypoint()
+	else:
+		hud.clear_site_waypoint()
 	# the contract board settles on its own, once a second, so a payout never
 	# depends on the player opening a screen to notice it
 	if missions.done() and missions.contracts_ready() and _t - _contract_t > 1.0:
@@ -1667,6 +1712,63 @@ func _on_upgrade_bought(_id: String, level: int, label: String) -> void:
 	hud.toast("%s  level %d" % [label, level])
 	audio.play("upgrade", -5.0, 1.0)
 	hud.refresh_inventory()
+
+
+## One outpost per world, at a place the seed picks. It is placed from the
+## landing site outward so he can walk to it, and never under water.
+func _place_site(spawn: Vector3) -> void:
+	if site != null and is_instance_valid(site):
+		site.queue_free()
+		site = null
+	if world == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 7919 + 13
+	var planet: PlanetParams = world.planet
+	var pos := spawn
+	var best_score := -1.0
+	for attempt in 28:
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(70.0, 150.0)
+		var p := spawn + Vector3(cos(ang), 0.0, sin(ang)) * dist
+		p.y = world.height_at(p.x, p.z)
+		if planet.has_water and p.y < planet.sea_level + 2.5:
+			continue
+		# an outpost needs level ground: it is a building, and a building on a
+		# cliff either floats or buries itself
+		if planet.slope_at(p.x, p.z) > 0.22:
+			continue
+		var lo := p.y
+		var hi := p.y
+		for k in 4:
+			var a := TAU * float(k) / 4.0
+			var hh := world.height_at(p.x + cos(a) * 3.6, p.z + sin(a) * 3.6)
+			lo = minf(lo, hh)
+			hi = maxf(hi, hh)
+		var score := 1.0 / (1.0 + (hi - lo))
+		if hi - lo > 1.4:
+			continue
+		if score > best_score:
+			best_score = score
+			pos = p
+			if hi - lo < 0.5:
+				break
+	site = Site.new()
+	site.name = "Site"
+	add_child(site)
+	site.global_position = pos
+	site.build(seed_value, planet, missions.sites_looted.has(str(seed_value)), spawn - pos)
+	site.cache_opened.connect(_on_cache_opened)
+
+
+func _on_cache_opened(reward: Dictionary) -> void:
+	missions.sites_looted[str(seed_value)] = true
+	_quiet_gain = true
+	for k in reward.keys():
+		inventory.add(String(k), int(reward[k]))
+	_quiet_gain = false
+	audio.play("ui_confirm", -8.0, 1.0)
+	hud.toast("Cache opened - " + site.reward_text())
 
 
 func _place_beacon(pos: Vector3, announce: bool = true) -> void:

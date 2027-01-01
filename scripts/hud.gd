@@ -20,6 +20,9 @@ var compass_letters := {}
 var _beacon_mark: Control
 var _beacon_dist: Label
 var _bc_key := ""
+var _site_mark: Control
+var _site_dist: Label
+var _site_key := ""
 var compass_dist: Label
 var mission_panel: PanelContainer
 var mission_title: Label
@@ -283,6 +286,15 @@ func _build_compass() -> void:
 	_beacon_dist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_beacon_dist.visible = false
 	compass.add_child(_beacon_dist)
+	_site_mark = HudArt.make("diamond", Color(0.98, 0.78, 0.35), Vector2(10, 10))
+	_site_mark.position = Vector2(246, 46)
+	_site_mark.visible = false
+	compass.add_child(_site_mark)
+	_site_dist = _label("", 10, Color(0.98, 0.82, 0.45))
+	_site_dist.size = Vector2(90, 14)
+	_site_dist.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_site_dist.visible = false
+	compass.add_child(_site_dist)
 	var marker := HudArt.make("diamond", ACCENT, Vector2(18, 18))
 	marker.position = Vector2(241, -5)
 	compass.add_child(marker)
@@ -1174,6 +1186,31 @@ func set_beacon_waypoint(delta_deg: float, distance_m: float) -> void:
 	_beacon_dist.visible = true
 	_beacon_dist.text = "%d m" % int(distance_m)
 	_beacon_dist.position = Vector2(x - 45.0, 44.0)
+
+
+## The outpost, shown only when he is close enough for it to matter, and amber
+## so it never reads as the beacon.
+func set_site_waypoint(delta_deg: float, distance_m: float, looted: bool) -> void:
+	if _site_mark == null:
+		return
+	var key := "%d|%d|%s" % [int(delta_deg), int(distance_m), str(looted)]
+	if key == _site_key:
+		return
+	_site_key = key
+	var x := clampf(238.0 + delta_deg * 2.1, 10.0, 470.0)
+	_site_mark.visible = true
+	_site_mark.position = Vector2(x - 5.0, 46.0)
+	_site_dist.visible = true
+	_site_dist.text = ("SITE " if not looted else "site emptied ") + "%d m" % int(distance_m)
+	_site_dist.position = Vector2(x + 8.0, 42.0)
+
+
+func clear_site_waypoint() -> void:
+	if _site_mark == null or _site_key == "":
+		return
+	_site_key = ""
+	_site_mark.visible = false
+	_site_dist.visible = false
 
 
 func clear_beacon_waypoint() -> void:

@@ -1023,6 +1023,32 @@ func _run() -> void:
 	var paid5: Dictionary = mc.settle_contracts()
 	check(not paid5.is_empty(), "a completed board pays out", str(paid5))
 	check(mc.contract_round == 1 and mc.contracts.size() == 3, "and turns over to a new set", "round %d" % mc.contract_round)
+	# ---- the outpost and its cache ---------------------------------------
+	var st := Site.new()
+	main2.add_child(st)
+	var p0 := PlanetParams.create(PlanetParams.EARTH_SEED)
+	st.build(PlanetParams.EARTH_SEED, p0, false)
+	check(not st.reward.is_empty() and int(st.reward.get("ferrite", 0)) > 0,
+		"the cache holds a reward picked by the seed", st.reward_text())
+	var got: Dictionary = st.open_cache()
+	check(not got.is_empty() and st.looted, "opening the cache pays once and marks it emptied", st.reward_text())
+	check(st.open_cache().is_empty(), "a second open pays nothing")
+	var same := Site.new()
+	main2.add_child(same)
+	same.build(PlanetParams.EARTH_SEED, p0, false)
+	check(same.reward == st.reward, "the same world always pays the same cache", same.reward_text())
+	var ms_a := MissionManager.new()
+	ms_a.reset()
+	ms_a.sites_looted[str(PlanetParams.EARTH_SEED)] = true
+	var ms_b := MissionManager.new()
+	ms_b.reset()
+	ms_b.from_dict(ms_a.to_dict())
+	check(ms_b.sites_looted.has(str(PlanetParams.EARTH_SEED)), "an emptied cache stays emptied across a reload")
+	main2.hud.set_site_waypoint(-12.0, 64.0, false)
+	check(main2.hud._site_mark.visible and main2.hud._site_dist.text.begins_with("SITE"),
+		"the compass shows the outpost when it is close", main2.hud._site_dist.text)
+	main2.hud.clear_site_waypoint()
+	check(not main2.hud._site_mark.visible, "and hides it when it is not")
 
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:

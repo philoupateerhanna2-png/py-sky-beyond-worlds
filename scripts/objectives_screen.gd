@@ -119,7 +119,7 @@ func refresh() -> void:
 		for k in sums.keys():
 			var n := int(sums[k])
 			var name := String(k).capitalize()
-			parts.append("%d %s%s" % [n, name, "s" if n > 1 else ""])
+			parts.append("%d %s%s" % [n, name, "s" if (n > 1 and String(k) == "cell") else ""])
 		_reward.text = "PAYS   " + ", ".join(parts)
 		_reward.visible = true
 		_hint.text = "Mine, hunt and walk: the board reads what you have already done"

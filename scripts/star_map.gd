@@ -21,6 +21,8 @@ var _spots: Array = []
 var _t := 0.0
 ## Systems the chart resolves in detail, in order of distance from Earth.
 var chart_range := 11
+## Seeds whose outpost cache has been emptied, so the chart can say so.
+var _sites_looted := {}
 
 
 func _ready() -> void:
@@ -38,8 +40,9 @@ func _ready() -> void:
 		_stars.append([Vector2(rng.randf() * 1280, rng.randf() * 720), rng.randf_range(0.5, 1.5), rng.randf_range(0.15, 0.8)])
 
 
-func open(p_destinations: Array, p_current_seed: int, p_visited: Dictionary = {}, p_chart_range: int = 11) -> void:
+func open(p_destinations: Array, p_current_seed: int, p_visited: Dictionary = {}, p_chart_range: int = 11, p_sites_looted: Dictionary = {}) -> void:
 	destinations = p_destinations
+	_sites_looted = p_sites_looted
 	chart_range = clampi(p_chart_range, 1, p_destinations.size())
 	current_seed = p_current_seed
 	visited = p_visited
@@ -57,6 +60,14 @@ func open(p_destinations: Array, p_current_seed: int, p_visited: Dictionary = {}
 
 func close() -> void:
 	visible = false
+
+
+func _site_line(i: int) -> String:
+	if i >= destinations.size():
+		return "Unknown"
+	if _sites_looted.has(str(int(destinations[i]["seed"]))):
+		return "Cache emptied"
+	return "Not found" if visited.has(str(int(destinations[i]["seed"]))) else "Unknown"
 
 
 func _card_rect(i: int) -> Rect2:
@@ -202,7 +213,8 @@ func _draw_map() -> void:
 		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["GRAVITY", "%.1f m/s2" % p.gravity], ["RADIUS", "%d km" % int(p.radius_km())], ["STAR", p.star_class()],
 		["WEATHER", p.weather.capitalize()], ["HAZARD", p.hazard.capitalize()], ["WATER", "Present" if p.has_water else "None"],
 		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")],
-		["WALKED", "Yes" if walked_here else "Not yet"]]
+		["WALKED", "Yes" if walked_here else "Not yet"],
+		["SITE", _site_line(selected)]]
 	if not charted:
 		# beyond the chart's reach: he can still fly there, but the surface
 		# readout is what a beacon buys him

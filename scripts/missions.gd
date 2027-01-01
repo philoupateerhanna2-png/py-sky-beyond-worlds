@@ -107,6 +107,8 @@ var total_kills := 0
 var total_beacons := 0
 var contract_round := 0
 var contracts: Array = []
+## Worlds whose outpost cache has been emptied, keyed by planet seed.
+var sites_looted := {}
 
 
 func current() -> Dictionary:
@@ -326,6 +328,7 @@ func to_dict() -> Dictionary:
 		"total_kills": total_kills,
 		"total_beacons": total_beacons,
 		"contract_round": contract_round,
+		"sites_looted": sites_looted.keys(),
 	}
 
 
@@ -345,6 +348,9 @@ func from_dict(d: Dictionary) -> void:
 	total_kills = int(d.get("total_kills", 0))
 	total_beacons = int(d.get("total_beacons", 0))
 	contract_round = int(d.get("contract_round", 0))
+	sites_looted.clear()
+	for k in d.get("sites_looted", []):
+		sites_looted[String(k)] = true
 	if index >= CHAIN.size():
 		build_contracts()
 	changed.emit()
