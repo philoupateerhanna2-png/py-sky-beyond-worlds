@@ -31,6 +31,9 @@ var space: SpaceScene
 ## Which world the chart is pointing at, so a climb goes somewhere.
 var _course := 0
 var _hud_flight := false
+## True while the game is handing out a reward or a kill drop: those add to the
+## satchel but they are not mining, so they must not advance a mining objective.
+var _quiet_gain := false
 var _saved_env: Environment
 
 var seed_value := 0
@@ -412,6 +415,12 @@ func capture_view(view: String) -> void:
 		open_pause()
 		return
 	if view == "objectives":
+		open_objectives()
+		return
+	if view == "chaindone":
+		missions.index = MissionManager.CHAIN.size()
+		missions.progress = 0
+		missions.changed.emit()
 		open_objectives()
 		return
 	if view.begins_with("chain"):
@@ -1378,7 +1387,9 @@ func on_creature_died(kind: String, species: String, pos: Vector3) -> void:
 	if species == "stalker":
 		missions.notify_hostile_killed()
 	var amount := 3 if species == "grazer" else 5
+	_quiet_gain = true
 	inventory.add(kind, amount)
+	_quiet_gain = false
 	hud.toast("Recovered %d %s" % [amount, inventory.label_for(kind)])
 	audio.play("pickup", -10.0, 1.3)
 
@@ -1386,7 +1397,7 @@ func on_creature_died(kind: String, species: String, pos: Vector3) -> void:
 ## --- missions, upgrades, the beacon and free flight -----------------------
 
 func _on_gained(id: String, amount: int) -> void:
-	if missions != null:
+	if missions != null and not _quiet_gain:
 		missions.notify_mined(id, amount)
 
 
@@ -1398,8 +1409,12 @@ func _on_step(loud: bool) -> void:
 func _on_objective_complete(_index: int, title: String, reward_text: String) -> void:
 	var c: Dictionary = MissionManager.CHAIN[_index]
 	var reward: Dictionary = c.get("reward", {})
+	# the reward for one link must not pay for the next one: a carbon payout
+	# would otherwise complete a carbon objective the moment it was handed over
+	_quiet_gain = true
 	for k in reward.keys():
 		inventory.add(String(k), int(reward[k]))
+	_quiet_gain = false
 	var up := String(c.get("reward_upgrade", ""))
 	if up != "":
 		upgrades.grant(up)

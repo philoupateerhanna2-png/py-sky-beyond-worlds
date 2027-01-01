@@ -79,14 +79,19 @@ func refresh() -> void:
 		return
 	_title.text = missions.title()
 	_line.text = missions.objective_text()
+	# nothing to show is not the same as an empty label
 	_reward.text = "REWARD   " + missions.reward_text()
+	_reward.visible = missions.reward_text() != ""
 	_hint.text = missions.hint()
+	_hint.visible = missions.hint() != ""
 	_frac = missions.fraction()
 	# the count has to say where he is in a chain of seven, not just how many
 	# he has cleared: "objective 3 of 7" reads as a place, "2 logged" does not
 	var total := MissionManager.CHAIN.size()
-	var at := mini(missions.index + 1, total)
-	_count.text = "objective %d of %d" % [at, total]
+	if missions.done():
+		_count.text = "all %d objectives cleared" % total
+	else:
+		_count.text = "objective %d of %d" % [mini(missions.index + 1, total), total]
 	_bar.queue_redraw()
 
 

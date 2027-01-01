@@ -168,11 +168,26 @@ func _run() -> void:
 	main2.missions.notify_landed(4242)
 	check(main2.missions.current_id() == "longhaul", "seventh link is the long haul", main2.missions.current_id())
 
+	# a reward handed over for one link must not complete the next one
+	main2.missions.index = 4
+	main2.missions.progress = 0
+	main2._on_objective_complete(3, "Chart the System", "")
+	await _frames(2)
+	check(main2.missions.index == 4 and main2.missions.progress == 0, "a carbon reward does not clear the carbon objective", "index=%d progress=%d" % [main2.missions.index, main2.missions.progress])
+	main2.inventory.add("carbon", 5)
+	await _frames(2)
+	check(main2.missions.progress == 5, "mined carbon still counts", "progress=%d" % main2.missions.progress)
+
 	# ---- upgrades --------------------------------------------------------
 	var dmg_before: float = main2.player.blaster.damage
 	main2.inventory.add("ferrite", 40)
 	main2.inventory.add("sodium", 20)
 	main2.inventory.add("carbon", 30)
+	# chain rewards hand out upgrade levels now, so this test starts the track
+	# from zero to check the buying itself
+	main2.upgrades.levels["blaster"] = 0
+	main2.upgrades.apply(main2.player, main2.player.blaster)
+	dmg_before = main2.player.blaster.damage
 	var bought: bool = main2.upgrades.buy("blaster", main2.inventory)
 	main2.upgrades.apply(main2.player, main2.player.blaster)
 	check(bought, "blaster upgrade bought with mined materials")
