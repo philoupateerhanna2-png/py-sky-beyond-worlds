@@ -11,11 +11,13 @@ var coarse := false
 var touch_points := 0
 var screen := Vector2.ZERO
 var source := "default"
+var probe := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	screen = Vector2(DisplayServer.window_get_size())
+	probe = OS.get_environment("PYSKY_PROBE") == "1"
 	coarse = _coarse_pointer()
 	touch_points = _touch_points()
 	var mobile := OS.has_feature("mobile")
@@ -29,6 +31,10 @@ func _ready() -> void:
 	elif mobile:
 		mode = Mode.TOUCH
 		source = "mobile build"
+	elif OS.has_feature("web") and _url_asks_probe():
+		probe = true
+		mode = Mode.TOUCH if _url_asks_touch() else mode
+		source = "url probe"
 	elif OS.has_feature("web") and _url_asks_touch():
 		mode = Mode.TOUCH
 		source = "url ?touch"
@@ -57,6 +63,13 @@ func describe() -> String:
 	return "%s  ·  %s  ·  coarse %s  ·  %d pt  ·  %dx%d" % [
 		m, source, "yes" if coarse else "no", touch_points,
 		int(screen.x), int(screen.y)]
+
+
+func _url_asks_probe() -> bool:
+	if not Engine.has_singleton("JavaScriptBridge"):
+		return false
+	var jb := Engine.get_singleton("JavaScriptBridge")
+	return str(jb.eval("(location.search.indexOf('probe') >= 0 ? 1 : 0).toString()")) == "1"
 
 
 ## A page can be asked for the phone layout by hand, for testing on a desktop.

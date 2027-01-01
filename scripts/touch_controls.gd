@@ -128,17 +128,19 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			_on_press(event.index, Vector2(event.position))
 		else:
-			_on_release(event.index)
+			_on_release(event.index, Vector2(event.position))
 	elif event is InputEventScreenDrag:
-		if event.index == _stick_index:
+		# a browser and a phone do not agree on touch indices, so the stick is
+		# decided by where the finger is, not by which finger it claims to be
+		if _stick_index >= 0 and Vector2(event.position).distance_to(_stick_home) <= STICK_R * 2.2:
 			var d := (Vector2(event.position) - _stick_home) / STICK_R
 			_stick = d.limit_length(1.0)
 			_steer(_stick)
 			_canvas.queue_redraw()
 		else:
-			# the drag that is not the stick is the look, and it arrives as
-			# emulated mouse motion: nothing to synthesise
-			Touch.suppress_look = false
+			# the drag that is not the stick is the look: one source, read by
+			# the player, never the browser's emulated mouse
+			Touch.look += Vector2(event.relative)
 
 
 func _on_press(index: int, at: Vector2) -> void:
@@ -167,7 +169,15 @@ func _on_press(index: int, at: Vector2) -> void:
 		Touch.suppress_look = false
 
 
-func _on_release(index: int) -> void:
+func _on_release(index: int, at: Vector2 = Vector2.ZERO) -> void:
+	var _at_near_stick := _stick_index >= 0 and at.distance_to(_stick_home) <= STICK_R * 2.2
+	if index != _stick_index and not _buttons_down.has("fire") and _bar_down < 0 and _stick_index >= 0 and not _any_button_down():
+		# a release we cannot place: let go of everything rather than walk on
+		_release_all()
+		_stick_index = -1
+		_stick = Vector2.ZERO
+		_canvas.queue_redraw()
+		return
 	if _bar_down >= 0:
 		_bar_down = -1
 		_canvas.queue_redraw()
@@ -178,7 +188,7 @@ func _on_release(index: int) -> void:
 			_press(String(id), false)
 			_canvas.queue_redraw()
 			return
-	if index == _stick_index:
+	if _stick_index >= 0 and (_at_near_stick or index == _stick_index):
 		_stick_index = -1
 		_stick = Vector2.ZERO
 		_steer(Vector2.ZERO)
@@ -217,6 +227,13 @@ func _press(id: String, on: bool) -> void:
 			Touch.set_key(KEY_E, on)
 		"use":
 			Touch.set_key(KEY_F, on)
+
+
+func _any_button_down() -> bool:
+	for id in _buttons_down.keys():
+		if bool(_buttons_down[id]):
+			return true
+	return false
 
 
 func _action(name: String, on: bool) -> void:

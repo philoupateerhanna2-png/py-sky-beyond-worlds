@@ -82,7 +82,11 @@ func refresh() -> void:
 	_reward.text = "REWARD   " + missions.reward_text()
 	_hint.text = missions.hint()
 	_frac = missions.fraction()
-	_count.text = "%d of %d logged" % [missions.index, MissionManager.CHAIN.size()]
+	# the count has to say where he is in a chain of seven, not just how many
+	# he has cleared: "objective 3 of 7" reads as a place, "2 logged" does not
+	var total := MissionManager.CHAIN.size()
+	var at := mini(missions.index + 1, total)
+	_count.text = "objective %d of %d" % [at, total]
 	_bar.queue_redraw()
 
 

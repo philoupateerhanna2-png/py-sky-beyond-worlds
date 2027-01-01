@@ -414,6 +414,14 @@ func capture_view(view: String) -> void:
 	if view == "objectives":
 		open_objectives()
 		return
+	if view.begins_with("chain"):
+		# jump the chain to a link by number, to see that link's card
+		var n := int(view.substr(5)) - 1
+		missions.index = clampi(n, 0, MissionManager.CHAIN.size() - 1)
+		missions.progress = 0
+		missions.changed.emit()
+		open_objectives()
+		return
 	if intro != null:
 		intro.queue_free()
 		intro = null
@@ -1068,6 +1076,28 @@ func _setup_touch() -> void:
 		hud.set_touch_layout(true)
 
 
+## Test hook: with ?probe in the page URL the game writes one line of its own
+## state into the document title, so a browser test can assert what the input
+## actually did instead of trusting a screenshot.
+func _publish_probe() -> void:
+	if not Device.probe or not Engine.has_singleton("JavaScriptBridge"):
+		return
+	var jb := Engine.get_singleton("JavaScriptBridge")
+	var ammo := player.blaster.ammo if player.blaster != null else -1
+	var mag := player.blaster.mag if player.blaster != null else -1
+	var line := "x=%.2f,z=%.2f,yaw=%.3f,ammo=%d,bag=%d,craft=%d,w=%d,trig=%d,act=%d,mag=%d,look=%d,shots=%d,ib=%d,rel=%d,cd=%.2f,ship=%d" % [
+		player.global_position.x, player.global_position.z, player.yaw, ammo,
+		1 if character.visible else 0, 1 if hud.craft_panel.visible else 0,
+		1 if Touch.down(KEY_W) else 0, 1 if Touch.trigger else 0,
+		1 if Touch.active else 0, mag, 1 if player.look_enabled else 0,
+		int(player.blaster.shots) if player.blaster != null else -1,
+		1 if (interactor != null and interactor.blaster != null) else 0,
+		1 if (player.blaster != null and player.blaster.reloading) else 0,
+		player.blaster.cooldown if player.blaster != null else -1.0,
+		1 if player.in_ship else 0]
+	jb.eval("document.title = '%s'" % line)
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if player == null or world == null:
@@ -1085,6 +1115,7 @@ func _process(delta: float) -> void:
 			_leave_atmosphere()
 			return
 	# the screen changes with the seat, once, when he gets in or out of it
+	_publish_probe()
 	if flying != _hud_flight:
 		_hud_flight = flying
 		hud.set_cockpit_mode(flying)
@@ -1112,14 +1143,25 @@ func _process(delta: float) -> void:
 	hud.set_compass(heading, (ship.altitude() if flying else ship_dist))
 	# mission readout: distance follows whatever the current objective points at
 	var mdist := ship_dist
+	var cur := missions.current()
 	if missions.current_id() == "beacon" and beacon != null and is_instance_valid(beacon):
 		mdist = player.global_position.distance_to(beacon.global_position)
-	elif missions.current_id() == "hunt":
+	elif bool(cur.get("kill", false)):
 		var nearest := 1e9
 		for c in creatures.creatures:
 			if is_instance_valid(c) and c.hostile and c.hp > 0.0:
 				nearest = minf(nearest, player.global_position.distance_to(c.global_position))
 		mdist = 0.0 if nearest > 1e8 else nearest
+	elif String(cur.get("ore", "")) != "":
+		# point at the nearest deposit of the ore this link asks for, so the
+		# readout never sends him to a rock that cannot count
+		var want := String(cur.get("ore", ""))
+		var ore_d := 1e9
+		for chunk in world.chunks.values():
+			for child in chunk.get_children():
+				if child is WorldResource and String(child.kind) == want:
+					ore_d = minf(ore_d, player.global_position.distance_to(child.global_position))
+		mdist = 0.0 if ore_d > 1e8 else ore_d
 	hud.set_mission(missions.title(), missions.objective_text(), mdist, missions.fraction(), missions.reward_text())
 	hud.set_exploration(float(world.mined.size()) / 30.0)
 	if audio != null:

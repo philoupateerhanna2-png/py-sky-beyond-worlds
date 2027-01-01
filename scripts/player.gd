@@ -196,11 +196,9 @@ func set_spawn(p: Vector3) -> void:
 func _input(event: InputEvent) -> void:
 	if not look_enabled:
 		return
-	if event is InputEventMouseMotion and not Touch.suppress_look and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Touch.active):
-		# a thumb needs a little more travel per degree than a mouse
-		var s := 1.45 if Touch.active else 1.0
-		yaw -= event.relative.x * 0.0026 * s
-		pitch += event.relative.y * 0.0022 * s
+	if event is InputEventMouseMotion and not Touch.active and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		yaw -= event.relative.x * 0.0026
+		pitch += event.relative.y * 0.0022
 		pitch = clamp(pitch, -0.55, 1.15)
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		# a phone never captures the pointer: it would fight the page
@@ -240,6 +238,14 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= g * delta
 	else:
 		on_ground = true
+
+	# --- look from the thumb: one source, consumed here
+	if Touch.active:
+		var drag := Touch.take_look()
+		if drag != Vector2.ZERO:
+			yaw -= drag.x * 0.0038
+			pitch += drag.y * 0.0032
+			pitch = clamp(pitch, -0.55, 1.15)
 
 	# --- look with arrow keys as an alternative to the mouse
 	if Input.is_key_pressed(KEY_LEFT):

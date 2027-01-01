@@ -7,12 +7,21 @@ var active := false
 var held := {}
 var trigger := false
 var suppress_look := false
+var look := Vector2.ZERO
 
 
 func reset() -> void:
 	held.clear()
 	trigger = false
 	suppress_look = false
+	look = Vector2.ZERO
+
+
+## Hand the accumulated drag to whoever is looking, and empty it.
+func take_look() -> Vector2:
+	var d := look
+	look = Vector2.ZERO
+	return d
 
 
 ## A key is down if the keyboard says so or a thumb does.

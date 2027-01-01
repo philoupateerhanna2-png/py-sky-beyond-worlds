@@ -1,6 +1,6 @@
 class_name MissionManager
 extends Node
-## The main mission chain: four objectives that carry from planet to planet.
+## The main mission chain: seven objectives that carry from planet to planet.
 ## The chain lives on the session, not on a world, so progress survives travel.
 
 signal changed
@@ -10,6 +10,7 @@ signal chain_complete
 const CHAIN := [
 	{
 		"id": "ferrite",
+		"ore": "ferrite",
 		"title": "First Footing",
 		"objective": "Mine ferrite on the surface",
 		"target": 6,
@@ -30,6 +31,7 @@ const CHAIN := [
 	},
 	{
 		"id": "hunt",
+		"kill": true,
 		"title": "Predator Cull",
 		"objective": "Put down hostile creatures",
 		"target": 3,
@@ -40,6 +42,7 @@ const CHAIN := [
 	},
 	{
 		"id": "chart",
+		"worlds": true,
 		"title": "Chart the System",
 		"objective": "Land on different worlds",
 		"target": 3,
@@ -47,6 +50,39 @@ const CHAIN := [
 		"reward_upgrade": "jet",
 		"reward_text": "25 Carbon, 10 Sodium, Jet Thruster +1",
 		"hint": "Board the ship and press M for the orbital chart",
+	},
+	{
+		"id": "carbon",
+		"ore": "carbon",
+		"title": "Carbon Run",
+		"objective": "Mine carbon on the surface",
+		"target": 12,
+		"reward": {"plating": 2, "cell": 1},
+		"reward_upgrade": "blaster",
+		"reward_text": "2 Plating, 1 Cell, Blaster Coils +1",
+		"hint": "Carbon grows in the dark stands of growth, not the pale rock",
+	},
+	{
+		"id": "cull",
+		"kill": true,
+		"title": "Deep Cull",
+		"objective": "Put down more hostiles",
+		"target": 10,
+		"reward": {"ferrite": 40, "cell": 2},
+		"reward_upgrade": "shield",
+		"reward_text": "40 Ferrite, 2 Cells, Shield Matrix +1",
+		"hint": "The hazard worlds carry more of them than Earth does",
+	},
+	{
+		"id": "longhaul",
+		"worlds": true,
+		"title": "Long Haul",
+		"objective": "Land on different worlds",
+		"target": 8,
+		"reward": {"sodium": 25, "cell": 3},
+		"reward_upgrade": "jet",
+		"reward_text": "25 Sodium, 3 Cells, Jet Thruster +1",
+		"hint": "The chart is the way out: board the ship, then M",
 	},
 ]
 
@@ -127,15 +163,15 @@ func _finish() -> void:
 
 
 func _seed_progress() -> int:
-	# the chart objective counts worlds already visited, so a pilot who has
+	# a worlds objective counts what he has already charted, so a pilot who has
 	# been flying around does not have to start the count over
-	if current_id() == "chart":
+	if bool(current().get("worlds", false)):
 		return mini(int(current()["target"]), visited.size())
 	return 0
 
 
 func notify_mined(id: String, amount: int) -> void:
-	if current_id() == "ferrite" and id == "ferrite":
+	if String(current().get("ore", "")) == id:
 		_add(amount)
 
 
@@ -154,14 +190,14 @@ func notify_beacon_reached() -> void:
 
 
 func notify_hostile_killed() -> void:
-	if current_id() == "hunt":
+	if bool(current().get("kill", false)):
 		_add(1)
 
 
 func notify_landed(seed_no: int) -> void:
 	var had := visited.has(seed_no)
 	visited[seed_no] = true
-	if not had and current_id() == "chart":
+	if not had and bool(current().get("worlds", false)):
 		progress = mini(int(current()["target"]), visited.size())
 		changed.emit()
 		if progress >= int(current()["target"]):

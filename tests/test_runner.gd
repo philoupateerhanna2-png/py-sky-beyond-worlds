@@ -148,6 +148,26 @@ func _run() -> void:
 	await _frames(6)
 	check(main2.missions.beacon_reached, "walking to the beacon completes the objective")
 
+	# ---- the chain past the first four links ------------------------------
+	# each of the later links has to be reachable through the notify path it
+	# was given, or the chain dead-ends in a different place than before
+	var total_links: int = MissionManager.CHAIN.size()
+	check(total_links == 7, "the chain runs seven links", "links=%d" % total_links)
+	main2.missions.index = 4
+	main2.missions.progress = 0
+	check(main2.missions.current_id() == "carbon", "fifth link asks for carbon", main2.missions.current_id())
+	main2.missions.notify_mined("ferrite", 12)
+	check(main2.missions.index == 4, "the wrong ore does not advance the carbon link", "index=%d" % main2.missions.index)
+	main2.missions.notify_mined("carbon", 12)
+	check(main2.missions.index == 5, "carbon mining closes the fifth link", "index=%d" % main2.missions.index)
+	main2.missions.notify_hostile_killed()
+	check(main2.missions.progress == 1, "a kill counts on the cull link", "progress=%d" % main2.missions.progress)
+	for n in 10:
+		main2.missions.notify_hostile_killed()
+	check(main2.missions.index == 6, "ten kills close the cull link", "index=%d" % main2.missions.index)
+	main2.missions.notify_landed(4242)
+	check(main2.missions.current_id() == "longhaul", "seventh link is the long haul", main2.missions.current_id())
+
 	# ---- upgrades --------------------------------------------------------
 	var dmg_before: float = main2.player.blaster.damage
 	main2.inventory.add("ferrite", 40)
@@ -158,6 +178,37 @@ func _run() -> void:
 	check(bought, "blaster upgrade bought with mined materials")
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
+
+	# ---- the thumb's trigger ---------------------------------------------
+	# a phone has no mouse button: the FIRE button sets Touch.trigger and that
+	# alone has to spend a round, with the pointer never captured
+	main2.player.blaster.refill()
+	main2.player.look_enabled = true
+	Touch.active = true
+	var ammo_before: int = main2.player.blaster.ammo
+	var shots_before: int = main2.player.blaster.shots
+	Touch.trigger = true
+	await _frames(6)
+	var ammo_after: int = main2.player.blaster.ammo
+	var shots_after: int = main2.player.blaster.shots
+	Touch.trigger = false
+	check(ammo_after == ammo_before - 1 or shots_after > shots_before, "the touch trigger spends a round", "ammo %d -> %d, shots %d -> %d" % [ammo_before, ammo_after, shots_before, shots_after])
+	check(shots_after > shots_before, "the touch trigger actually fired the blaster", "shots=%d" % shots_after)
+	Touch.active = false
+
+	# ---- the thumb's panel bar -------------------------------------------
+	# the bar emits a name; that name has to open the same screens the keys do
+	main2._on_touch_panel("craft")
+	await _frames(2)
+	check(main2.hud.craft_panel.visible, "the touch bar opens the fabricator")
+	main2._on_touch_panel("craft")
+	await _frames(2)
+	check(not main2.hud.craft_panel.visible, "the touch bar closes the fabricator again")
+	main2._on_touch_panel("map")
+	await _frames(2)
+	check(main2.star_map.visible, "the touch bar opens the chart")
+	main2.close_screens()
+	await _frames(2)
 	var shield_before: float = main2.player.max_shield
 	main2.upgrades.buy("shield", main2.inventory)
 	main2.upgrades.apply(main2.player, main2.player.blaster)
