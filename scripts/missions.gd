@@ -96,6 +96,9 @@ var last_reward := ""
 var progress := 0
 var visited := {}
 var beacon_built := false
+## The world the pylon was put down on. A half-built beacon belongs to that
+## world and must not follow him to the next one.
+var beacon_seed := -1
 ## How many systems the chart resolves in detail. Each signal beacon he reaches
 ## pushes it out by one, so the pylon pays off in information, not only in XP.
 var chart_range := 4
@@ -313,6 +316,7 @@ func reset() -> void:
 	visited.clear()
 	beacon_built = false
 	beacon_reached = false
+	beacon_seed = -1
 	changed.emit()
 
 
@@ -322,6 +326,7 @@ func to_dict() -> Dictionary:
 		"progress": progress,
 		"visited": visited.keys(),
 		"beacon_built": beacon_built,
+		"beacon_seed": beacon_seed,
 		"beacon_reached": beacon_reached,
 		"chart_range": chart_range,
 		"total_mined": total_mined,
@@ -339,6 +344,7 @@ func from_dict(d: Dictionary) -> void:
 	for s in d.get("visited", []):
 		visited[int(s)] = true
 	beacon_built = bool(d.get("beacon_built", false))
+	beacon_seed = int(d.get("beacon_seed", -1))
 	beacon_reached = bool(d.get("beacon_reached", false))
 	chart_range = clampi(int(d.get("chart_range", 4)), 4, 11)
 	total_mined.clear()

@@ -109,6 +109,7 @@ func _ready() -> void:
 	player.toast.connect(hud.toast)
 	player.stepped.connect(_on_step)
 	inventory.gained.connect(_on_gained)
+	inventory.full.connect(_on_inventory_full)
 
 	interactor = Interactor.new()
 	interactor.name = "Interactor"
@@ -424,7 +425,9 @@ func rebuild_world(p_seed: int) -> void:
 	if beacon != null:
 		beacon.queue_free()
 		beacon = null
-	if missions != null and missions.beacon_built and not missions.beacon_reached:
+	# only on the world he actually put it on: a beacon that follows him is not
+	# a beacon, it is a bug with a light on it
+	if missions != null and missions.beacon_built and not missions.beacon_reached and missions.beacon_seed == seed_value:
 		_place_beacon(spawn + Vector3(3.0, 0, -7.0), false)
 	if missions != null:
 		missions.notify_landed(seed_value)
@@ -607,6 +610,18 @@ func capture_view(view: String) -> void:
 			# direction from the outpost back to the camera
 			player.face(best - sp)
 			player.pitch = -0.05 if found else -0.12
+		return
+	if view == "flightcraft":
+		# in the pilot's seat with C pressed: the panel must not open and the
+		# toast must say why. The cockpit is the state a player is actually in.
+		begin_jump(3)
+		if cockpit != null:
+			cockpit.set("_t", 4.9)
+			cockpit.hold = true
+		player.in_ship = true
+		_toggle("craft")
+		if hud != null:
+			hud.set("_toast_time", 600.0)
 		return
 	if view == "contracts":
 		# the chain finished, the board built, and the HUD left running so the
@@ -1596,6 +1611,12 @@ func _number(i: int) -> void:
 
 
 func _toggle(name: String) -> void:
+	# the fabricator, the satchel and the upgrades are places he stands in, not
+	# things he does in the pilot's seat
+	if player != null and player.in_ship and (name == "craft" or name == "inv" or name == "upgrades"):
+		hud.toast("Not while flying - land first")
+		audio.play("ui_switch", -12.0, 0.9)
+		return
 	var was := hud.is_open(name)
 	hud.hide_all()
 	if was:
@@ -1645,6 +1666,7 @@ func travel(index: int) -> void:
 
 func _on_crafted(id: String, message: String) -> void:
 	if id == "beacon":
+		missions.beacon_seed = seed_value
 		var fwd := -player.camera.global_transform.basis.z
 		fwd.y = 0.0
 		fwd = fwd.normalized()
@@ -1670,6 +1692,18 @@ func on_creature_died(kind: String, species: String, pos: Vector3) -> void:
 
 
 ## --- missions, upgrades, the beacon and free flight -----------------------
+
+var _full_t := -99.0
+
+
+func _on_inventory_full(left: int) -> void:
+	# said once every few seconds, not on every rock: the satchel being full is
+	# a fact he needs to learn, not a message he needs to read forty times
+	if _t - _full_t < 3.0:
+		return
+	_full_t = _t
+	hud.toast("Satchel full - %d left on the ground" % left)
+
 
 func _on_gained(id: String, amount: int) -> void:
 	if missions != null and not _quiet_gain:

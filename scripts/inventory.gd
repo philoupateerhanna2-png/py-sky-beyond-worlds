@@ -3,6 +3,8 @@ extends Node
 ## Resource satchel. Everything the astronaut mines or crafts lives here.
 
 signal changed
+## Fired when a pickup does not fit: how much was left behind.
+signal full
 signal gained(id: String, amount: int)
 
 const INFO := {
@@ -56,6 +58,8 @@ func add(id: String, amount: int) -> void:
 	var have := int(items.get(id, 0))
 	var room := maxi(0, capacity - total())
 	var put := mini(amount, room)
+	if put < amount:
+		full.emit(amount - put)
 	if put <= 0:
 		return
 	items[id] = have + put

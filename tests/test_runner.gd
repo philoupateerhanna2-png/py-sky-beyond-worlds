@@ -954,6 +954,34 @@ func _run() -> void:
 	check(dry.pressure_kpa() > 0.0 and dry.pressure_kpa() < 20.0,
 		"a thin sky is thin in numbers too", "%.1f kPa" % dry.pressure_kpa())
 
+	# ---- states and sequences (round 2) ----------------------------------
+	var leftover: Array = []
+	main2.inventory.full.connect(func(n: int) -> void: leftover.append(n))
+	main2.inventory.items.clear()
+	main2.inventory.add("ferrite", 240)
+	main2.inventory.add("carbon", 20)
+	check(leftover.size() == 1 and int(leftover[0]) == 10,
+		"a full satchel says how much it left behind", str(leftover))
+	main2.inventory.items.clear()
+	# a half-built beacon belongs to the world it was put on
+	var mb := MissionManager.new()
+	mb.reset()
+	mb.beacon_built = true
+	mb.beacon_seed = 111
+	check(mb.beacon_seed != 222, "a beacon built on one world does not follow him to another")
+	var mb2 := MissionManager.new()
+	mb2.reset()
+	mb2.from_dict(mb.to_dict())
+	check(mb2.beacon_seed == 111, "and which world it is on survives a reload", "%d" % mb2.beacon_seed)
+	# the fabricator is not opened from the pilot's seat
+	main2.player.in_ship = true
+	main2._toggle("craft")
+	check(not main2.hud.is_open("craft"), "the fabricator does not open in flight")
+	main2.player.in_ship = false
+	main2._toggle("craft")
+	check(main2.hud.is_open("craft"), "and it does open on foot")
+	main2.hud.hide_all()
+
 	# ---- audio -----------------------------------------------------------
 	# the bank is lazy now: the files are on disk, the core cues are in memory,
 	# and a world bed arrives when that world does
