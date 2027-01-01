@@ -12,6 +12,8 @@ const DIM := Color(0.5, 0.68, 0.7)
 var destinations: Array = []
 var selected := 1
 var current_seed := 0
+## Seeds he has walked on, so a card can say so.
+var visited: Dictionary = {}
 var _planets: Array = []
 var _canvas: Control
 var _stars: Array = []
@@ -34,9 +36,10 @@ func _ready() -> void:
 		_stars.append([Vector2(rng.randf() * 1280, rng.randf() * 720), rng.randf_range(0.5, 1.5), rng.randf_range(0.15, 0.8)])
 
 
-func open(p_destinations: Array, p_current_seed: int) -> void:
+func open(p_destinations: Array, p_current_seed: int, p_visited: Dictionary = {}) -> void:
 	destinations = p_destinations
 	current_seed = p_current_seed
+	visited = p_visited
 	_planets.clear()
 	for d in destinations:
 		var p := PlanetParams.create(int(d["seed"]))
@@ -177,23 +180,31 @@ func _draw_map() -> void:
 		c.draw_texture_rect(SpaceKit.disc(_planets[i], 64), Rect2(rc.position + Vector2(7, 6), Vector2(40, 40)), false)
 		_text(rc.position + Vector2(56, 22), String(destinations[i]["name"]).to_upper(), 13, TEXT)
 		var here := int(destinations[i]["seed"]) == current_seed
+		var walked: bool = visited.has(str(int(destinations[i]["seed"])))
 		_text(rc.position + Vector2(56, 41), "You are here" if here else String(destinations[i]["biome"]).capitalize() + " world", 11, Color(1.0, 0.82, 0.35) if here else DIM)
+		if walked and not here:
+			# a mark for a world he has stood on, quiet: one small diamond
+			c.draw_colored_polygon(PackedVector2Array([rc.position + Vector2(272, 22), rc.position + Vector2(278, 28), rc.position + Vector2(272, 34), rc.position + Vector2(266, 28)]), Color(CYAN, 0.85))
 
 	# dossier for the selected world
 	var p: PlanetParams = _planets[selected]
-	_cut_box(Rect2(34, 160, 270, 390), Color(0.02, 0.10, 0.12, 0.85), Color(CYAN, 0.4))
+	_cut_box(Rect2(34, 160, 270, 400), Color(0.02, 0.10, 0.12, 0.85), Color(CYAN, 0.4))
 	c.draw_texture_rect(SpaceKit.disc(p, 128), Rect2(105, 172, 128, 128), false)
 	_text(Vector2(50, 332), p.planet_name.to_upper(), 21, TEXT)
 	_text(Vector2(50, 351), "%s world" % p.biome.capitalize(), 12, CYAN)
-	var rows := [["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["GRAVITY", "%.1f m/s2" % p.gravity],
+	var walked_here: bool = visited.has(str(int(destinations[selected]["seed"]))) or int(destinations[selected]["seed"]) == current_seed
+	var rows := [["RICH IN", String(p.rich_in).capitalize()], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
+		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["GRAVITY", "%.1f m/s2" % p.gravity],
 		["WEATHER", p.weather.capitalize()], ["HAZARD", p.hazard.capitalize()], ["WATER", "Present" if p.has_water else "None"],
-		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")]]
-	var y := 384.0
+		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")],
+		["WALKED", "Yes" if walked_here else "Not yet"]]
+	var y := 378.0
 	for r in rows:
-		_text(Vector2(50, y), r[0], 10, DIM)
-		_text(Vector2(150, y), r[1], 12, TEXT)
-		c.draw_line(Vector2(50, y + 7), Vector2(288, y + 7), Color(CYAN, 0.15), 1.0)
-		y += 24.0
+		var hot: bool = String(r[0]) == "RICH IN" or (String(r[0]) == "PREDATORS" and String(r[1]) == "Present")
+		_text(Vector2(50, y), r[0], 10, Color(1.0, 0.84, 0.45) if hot else DIM)
+		_text(Vector2(150, y), r[1], 12, Color(1.0, 0.88, 0.6) if hot else TEXT)
+		c.draw_line(Vector2(50, y + 6), Vector2(288, y + 6), Color(CYAN, 0.15), 1.0)
+		y += 19.0
 	var here_now := int(destinations[selected]["seed"]) == current_seed
 	_cut_box(_jump_rect(), Color(0.05, 0.15, 0.16) if here_now else Color(0.10, 0.45, 0.46), Color(CYAN, 0.9))
 	_text(Vector2(34, 589), "CURRENT LOCATION" if here_now else "ENGAGE JUMP  [ENTER]", 15, TEXT, 270, HORIZONTAL_ALIGNMENT_CENTER)

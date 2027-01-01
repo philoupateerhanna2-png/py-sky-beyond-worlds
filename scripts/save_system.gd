@@ -26,6 +26,7 @@ func save_game(main) -> bool:
 		"mined": main.world.mined.keys(),
 		"missions": main.missions.to_dict(),
 		"upgrades": main.upgrades.to_dict(),
+		"visited": main.visited.keys(),
 		"saved_at": Time.get_datetime_string_from_system(),
 	}
 	# the ship and a built beacon are things the player left somewhere, so they
@@ -65,6 +66,11 @@ func load_game(main) -> bool:
 	main._course = int(data.get("course", main._course))
 	main.settings.set_quality(int(data.get("quality", 1)))
 	main.rebuild_world(main.seed_value)
+	main.visited.clear()
+	var visited_list = data.get("visited", [])
+	if visited_list is Array:
+		for v in visited_list:
+			main.visited[String(v)] = true
 	main.world.mined.clear()
 	var mined_list = data.get("mined", [])
 	if mined_list is Array:

@@ -41,6 +41,10 @@ var weather: String = "clear"
 var temperature_c: int = 18
 var atmosphere: String = "Stable"
 
+## Which of the three surface materials this world is richest in. Every world
+## carries all three; the chart names the one worth coming here for.
+var rich_in: String = "ferrite"
+
 var landing_level := 0.0
 var _n_base: FastNoiseLite
 var _n_mount: FastNoiseLite
@@ -63,6 +67,8 @@ func build(s: int) -> void:
 		return
 	biome = BIOMES[int(abs(s)) % BIOMES.size()]
 	planet_name = _make_name(rng)
+	var ores := ["ferrite", "carbon", "sodium"]
+	rich_in = String(ores[rng.randi() % ores.size()])
 	_apply_biome(rng)
 	_apply_jitter(rng)
 	_boost_saturation()
@@ -74,6 +80,7 @@ func _apply_earth(rng: RandomNumberGenerator) -> void:
 	# Earth is hand authored, not rolled: the first thing the player sees
 	planet_name = "Earth"
 	biome = "earth"
+	rich_in = "carbon"
 	height_scale = 36.0
 	roughness = 1.0
 	sea_level = 0.0

@@ -30,6 +30,8 @@ var cockpit: Cockpit
 var space: SpaceScene
 ## Which world the chart is pointing at, so a climb goes somewhere.
 var _course := 0
+## Worlds he has actually stood on, by seed, so the chart can mark them.
+var visited := {}
 var _hud_flight := false
 ## True while the game is handing out a reward or a kill drop: those add to the
 ## satchel but they are not mining, so they must not advance a mining objective.
@@ -855,7 +857,7 @@ func _on_touch_panel(name: String) -> void:
 
 func open_map() -> void:
 	close_screens()
-	star_map.open(destinations, seed_value)
+	star_map.open(destinations, seed_value, visited)
 	_set_world_active(false)
 	audio.play("ui", -12.0, 1.0)
 
@@ -1585,6 +1587,7 @@ func _on_ship_cine_end() -> void:
 
 func _on_ship_landed(at: Vector3) -> void:
 	hud.toast("Touchdown")
+	visited[str(seed_value)] = true
 	_autosave()
 	if player != null and ship != null:
 		player.spawn_point = ship.global_position + Vector3(6.0, 0.0, 6.0)

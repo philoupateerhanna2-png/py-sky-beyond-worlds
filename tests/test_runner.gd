@@ -194,6 +194,16 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- the chart says why to go ---------------------------------------
+	check(main2.world.planet.rich_in in ["ferrite", "carbon", "sodium"], "a world names the material it is rich in", main2.world.planet.rich_in)
+	check(main2.world.planet.threat() >= 0.0, "a world knows whether it has predators")
+	main2.visited[str(main2.seed_value)] = true
+	main2.open_map()
+	await _frames(2)
+	check(main2.star_map.visited.has(str(main2.seed_value)), "the chart knows where he has walked")
+	main2.close_screens()
+	await _frames(2)
+
 	# ---- a missing material names where it comes from --------------------
 	var bare := Inventory.new()
 	main2.add_child(bare)
