@@ -210,7 +210,7 @@ func _draw_map() -> void:
 	var walked_here: bool = visited.has(str(int(destinations[selected]["seed"]))) or int(destinations[selected]["seed"]) == current_seed
 	var charted: bool = selected < chart_range
 	var rows := [["RICH IN", String(p.rich_in).capitalize()], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
-		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["GRAVITY", "%.1f m/s2" % p.gravity], ["RADIUS", "%d km" % int(p.radius_km())], ["STAR", p.star_class()],
+		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["PRESSURE", "%.1f kPa" % p.pressure_kpa()], ["MIX", p.composition()], ["GRAVITY", "%.1f m/s2" % p.gravity], ["RADIUS", "%d km" % int(p.radius_km())], ["STAR", p.star_class()],
 		["WEATHER", p.weather.capitalize()], ["HAZARD", p.hazard.capitalize()], ["WATER", "Present" if p.has_water else "None"],
 		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")],
 		["WALKED", "Yes" if walked_here else "Not yet"],
@@ -219,13 +219,13 @@ func _draw_map() -> void:
 		# beyond the chart's reach: he can still fly there, but the surface
 		# readout is what a beacon buys him
 		rows = [["STATUS", "Uncharted"], ["RADIUS", "unknown"], ["GRAVITY", "unknown"], ["HAZARD", "unknown"]]
-	var y := 378.0
+	var y := 374.0
 	for r in rows:
 		var hot: bool = String(r[0]) == "RICH IN" or (String(r[0]) == "PREDATORS" and String(r[1]) == "Present")
 		_text(Vector2(50, y), r[0], 10, Color(1.0, 0.84, 0.45) if hot else DIM)
 		_text(Vector2(150, y), r[1], 12, Color(1.0, 0.88, 0.6) if hot else TEXT)
 		c.draw_line(Vector2(50, y + 6), Vector2(288, y + 6), Color(CYAN, 0.15), 1.0)
-		y += 19.0
+		y += 15.0
 	if not charted:
 		_text(Vector2(50, y + 6), "Reach a signal beacon to extend the chart", 10, Color(1.0, 0.84, 0.45), 240)
 	_text(Vector2(34, 144), "CHART RANGE  %d OF %d SYSTEMS" % [chart_range, destinations.size()], 10, CYAN, 270)

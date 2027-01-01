@@ -940,6 +940,20 @@ func _run() -> void:
 	check(reserve_min > 6.0 and reserve_min < 9.0,
 		"the oxygen reserve is about eight minutes, as the suit card says", "%.1f min" % reserve_min)
 
+	# ---- the sky has a pressure and a mix, and they agree with the words ---
+	var pv := PlanetParams.create(PlanetParams.EARTH_SEED)
+	check(pv.atmosphere == "Breathable" and absf(pv.pressure_kpa() - 101.3) < 0.1,
+		"a breathable sky is one atmosphere of pressure", "%.1f kPa" % pv.pressure_kpa())
+	check(pv.composition().contains("O2") and pv.composition().contains("21"),
+		"and its mix carries the oxygen it promises", pv.composition())
+	var dry := PlanetParams.create(PlanetParams.EARTH_SEED)
+	dry.atmosphere = "None"
+	check(dry.pressure_kpa() == 0.0 and dry.composition() == "trace",
+		"a world with no sky has no pressure", dry.composition())
+	dry.atmosphere = "Thin, frozen"
+	check(dry.pressure_kpa() > 0.0 and dry.pressure_kpa() < 20.0,
+		"a thin sky is thin in numbers too", "%.1f kPa" % dry.pressure_kpa())
+
 	# ---- audio -----------------------------------------------------------
 	# the bank is lazy now: the files are on disk, the core cues are in memory,
 	# and a world bed arrives when that world does

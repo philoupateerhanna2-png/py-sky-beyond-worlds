@@ -44,6 +44,48 @@ var atmosphere: String = "Stable"
 ## Surface radius implied by the surface gravity, for a rocky body of 5,500
 ## kg/m3: g = (4/3) pi G rho R, so R = 3g / (4 pi G rho) = 650 km per m/s2.
 ## The gravity is what the game plays with; the radius follows from it.
+## Surface pressure, in kPa, for the sky this world has. These are stated
+## values, not a simulation: a barometric model needs an atmosphere column the
+## game does not carry, so the number is a claim the world is consistent with,
+## and the composition beside it is the same claim in another form.
+func pressure_kpa() -> float:
+	match atmosphere:
+		"Breathable":
+			return 101.3
+		"Dense, humid":
+			return 168.0
+		"Arid dust":
+			return 42.0
+		"Thin, frozen":
+			return 8.0
+		"Sulphur haze":
+			return 96.0
+		"Toxic spores":
+			return 88.0
+		"None":
+			return 0.0
+	return 60.0
+
+
+func composition() -> String:
+	match atmosphere:
+		"Breathable":
+			return "N2 78 O2 21 Ar 1"
+		"Dense, humid":
+			return "N2 74 O2 22 H2O 3"
+		"Arid dust":
+			return "CO2 70 N2 28 Ar 2"
+		"Thin, frozen":
+			return "CO2 95 N2 4 Ar 1"
+		"Sulphur haze":
+			return "CO2 60 N2 27 SO2 12"
+		"Toxic spores":
+			return "N2 60 O2 12 CH4 8 org 20"
+		"None":
+			return "trace"
+	return "N2 78%, O2 21%"
+
+
 func radius_km() -> float:
 	return gravity * 650.0
 
