@@ -6,6 +6,10 @@ signal chosen(action: String)
 
 const CYAN := Color(0.38, 0.86, 1.0)
 
+## The row the menu opens on. Continue is the safe default whenever there is a
+## run to come back to: enter must not land on the one that starts over.
+var start_on_continue := false
+
 var _buttons: VBoxContainer
 
 
@@ -60,7 +64,12 @@ func _ready() -> void:
 		var action: String = item[0]
 		b.pressed.connect(func() -> void: chosen.emit(action))
 		_buttons.add_child(b)
-	(_buttons.get_child(0) as Button).grab_focus.call_deferred()
+	if not start_on_continue:
+		# nothing to continue yet: say so instead of offering a dead choice
+		var cont := _buttons.get_child(1) as Button
+		cont.disabled = true
+		cont.add_theme_color_override("font_disabled_color", Color(0.42, 0.5, 0.58, 0.9))
+	(_buttons.get_child(1 if start_on_continue else 0) as Button).grab_focus.call_deferred()
 	_text(root, "v0.3   -   eleven worlds charted", Vector2(80, 676), 12, Color(0.55, 0.68, 0.78), 2)
 
 

@@ -194,6 +194,39 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- a link that begins says what it wants, once ---------------------
+	main2.missions.index = 1
+	main2.missions.progress = 0
+	main2.missions.changed.emit()
+	main2._announce_link()
+	await _frames(2)
+	check(main2.hud.cue_text.visible, "a new link speaks in the world")
+	check(main2.hud.cue_text.text == main2.missions.hint(), "the line is the link's own hint", main2.hud.cue_text.text)
+	main2.hud.hide_tutorial()
+	await _frames(2)
+
+	# ---- a save on disk opens the title screen ---------------------------
+	var had_save: bool = main2.saves.has_save()
+	var wrote: bool = main2.saves.save_game(main2)
+	check(wrote, "a save can be written")
+	check(main2.has_save_to_continue(), "a save on disk asks the title screen to open")
+	main2.open_menu()
+	await _frames(3)
+	var title: MainMenu = main2.menu
+	check(title != null and title.start_on_continue, "with a save, the title screen opens on Continue")
+	check(title != null and not (title._buttons.get_child(1) as Button).disabled, "Continue is offered when a save exists")
+	main2.close_screens()
+	await _frames(2)
+	var title_fresh := MainMenu.new()
+	title_fresh.start_on_continue = false
+	main2.add_child(title_fresh)
+	await _frames(2)
+	check((title_fresh._buttons.get_child(1) as Button).disabled, "with no save, Continue is not offered")
+	title_fresh.queue_free()
+	await _frames(2)
+	if not had_save:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pysky_save.json"))
+
 	# ---- the thumb's trigger ---------------------------------------------
 	# a phone has no mouse button: the FIRE button sets Touch.trigger and that
 	# alone has to spend a round, with the pointer never captured

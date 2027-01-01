@@ -143,8 +143,18 @@ func _ready() -> void:
 	character.inventory = inventory
 	inventory.changed.connect(character.refresh)
 	if get_tree().current_scene == self:
-		play_intro()
+		# a pilot with a save decides what to do with it; a first-timer gets
+		# the opening, which is where the game explains itself
+		if has_save_to_continue():
+			open_menu.call_deferred()
+		else:
+			play_intro()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Is there a run waiting for him? Read from the save file, not from memory.
+func has_save_to_continue() -> bool:
+	return saves != null and saves.has_save()
 
 
 ## Title card over the parked ship, then the menu.
@@ -408,6 +418,9 @@ func capture_view(view: String) -> void:
 		intro.queue_free()
 		intro = null
 	_set_world_active(true)
+	if view == "auto":
+		# leave the launch alone: whatever it decided to show stays on screen
+		return
 	if view == "menu":
 		open_menu()
 		return
@@ -416,6 +429,22 @@ func capture_view(view: String) -> void:
 		return
 	if view == "objectives":
 		open_objectives()
+		return
+	if view == "mksave":
+		saves.save_game(self)
+		return
+	if view == "hint":
+		missions.index = 1
+		missions.progress = 0
+		missions.changed.emit()
+		# the teaching owns the cue line while it runs: clear it, then let the
+		# link hint speak the way it does in play
+		if tutorial != null and tutorial.active:
+			tutorial.skip()
+		# hold it long for the camera: the frame grabber runs far slower than
+		# wall time, so the real five-second hold is gone before the shot
+		get_tree().create_timer(0.4).timeout.connect(func() -> void:
+			hud.say_once(missions.hint(), "", 600.0))
 		return
 	if view == "chaindone":
 		missions.index = MissionManager.CHAIN.size()
@@ -760,6 +789,7 @@ func open_menu() -> void:
 	close_screens()
 	menu = MainMenu.new()
 	menu.name = "Menu"
+	menu.start_on_continue = has_save_to_continue()
 	add_child(menu)
 	menu.chosen.connect(_on_menu)
 	_set_world_active(false)
@@ -1406,6 +1436,19 @@ func _on_step(loud: bool) -> void:
 		audio.play("footstep", -13.0 if loud else -16.0, randf_range(0.92, 1.08))
 
 
+## The link that just began, said once, in the world. The teaching keeps its
+## own voice; this only speaks when the teaching is not.
+func _announce_link() -> void:
+	if missions == null or missions.done() or hud == null:
+		return
+	if tutorial != null and tutorial.active:
+		return
+	var hint := missions.hint()
+	if hint == "":
+		return
+	hud.say_once(hint)
+
+
 func _on_objective_complete(_index: int, title: String, reward_text: String) -> void:
 	var c: Dictionary = MissionManager.CHAIN[_index]
 	var reward: Dictionary = c.get("reward", {})
@@ -1423,6 +1466,9 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 	hud.toast("%s  -  %s" % [title, reward_text])
 	audio.play("pickup", -6.0, 1.25)
 	hud.refresh_inventory()
+	# let the completion land, then say what the new link wants, once
+	await get_tree().create_timer(1.1).timeout
+	_announce_link()
 
 
 func _on_chain_complete() -> void:

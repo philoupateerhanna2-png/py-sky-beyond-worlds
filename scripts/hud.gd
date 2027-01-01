@@ -50,6 +50,7 @@ const ANIM_SLIDE := 10.0
 var cue_key: Label
 var cue_text: Label
 var cue_hint: Label
+var _cue_hold := -1.0
 var weapon_name: Label
 var weapon_ammo: Label
 var weapon_mode: Label
@@ -502,6 +503,16 @@ func show_tutorial(_index: int, _title: String, key: String, body: String, _tota
 func hide_cue_if(text: String) -> void:
 	if cue_text != null and cue_text.text == text:
 		hide_tutorial()
+
+
+## One line in the world, held for a moment and then gone. The same voice the
+## teaching uses, for the moments the game changes what it is asking of him.
+func say_once(text: String, key: String = "", hold := 5.0) -> void:
+	if cue_text == null or text == "":
+		return
+	show_tutorial(-1, "", key, text, 0)
+	cue_hint.visible = false
+	_cue_hold = hold
 
 
 func hide_tutorial() -> void:
@@ -1182,6 +1193,11 @@ func hide_all() -> void:
 
 
 func _process(delta: float) -> void:
+	if _cue_hold > 0.0:
+		_cue_hold -= delta
+		if _cue_hold <= 0.0:
+			_cue_hold = -1.0
+			hide_tutorial()
 	if _banner_t > 0.0:
 		_banner_t -= delta
 		banner_label.modulate.a = clampf(_banner_t / 0.7, 0.0, 1.0)
