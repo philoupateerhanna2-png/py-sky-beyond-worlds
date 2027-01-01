@@ -12,6 +12,7 @@ var _line: Label
 var _reward: Label
 var _hint: Label
 var _count: Label
+var _last: Label
 var _bar: Control
 var _frac := 0.0
 
@@ -62,6 +63,10 @@ func _ready() -> void:
 	col.add_child(_hint)
 	_count = _label("", 12, Color(0.5, 0.62, 0.72), 2)
 	col.add_child(_count)
+	# one line for what he has already done: the card should answer "where am
+	# I" as well as "what now"
+	_last = _label("", 12, Color(0.45, 0.58, 0.68), 1)
+	col.add_child(_last)
 
 
 func open(m: MissionManager) -> void:
@@ -92,6 +97,11 @@ func refresh() -> void:
 		_count.text = "all %d objectives cleared" % total
 	else:
 		_count.text = "objective %d of %d" % [mini(missions.index + 1, total), total]
+	if missions.last_title != "":
+		_last.text = "LAST   %s  -  %s" % [missions.last_title, missions.last_reward]
+		_last.visible = true
+	else:
+		_last.visible = false
 	_bar.queue_redraw()
 
 

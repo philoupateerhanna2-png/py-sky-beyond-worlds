@@ -464,6 +464,11 @@ func capture_view(view: String) -> void:
 		hud.on_player_died()
 		return
 	if view == "objectives":
+		# show the card the way it reads one link in: the first link cleared,
+		# taken from the chain itself rather than typed for the camera
+		var first: Dictionary = MissionManager.CHAIN[0]
+		missions.last_title = String(first.get("title", ""))
+		missions.last_reward = String(first.get("reward_text", ""))
 		open_objectives()
 		return
 	if view == "mksave":
@@ -1504,6 +1509,8 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 	if up != "":
 		upgrades.grant(up)
 	upgrades.apply(player, player.blaster)
+	missions.last_title = title
+	missions.last_reward = reward_text
 	hud.banner("MISSION COMPLETE")
 	hud.toast("%s  -  %s" % [title, reward_text])
 	audio.play("pickup", -6.0, 1.25)

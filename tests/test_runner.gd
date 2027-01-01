@@ -194,6 +194,19 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- the objective card remembers the last link ----------------------
+	var first_link: Dictionary = MissionManager.CHAIN[0]
+	main2.missions.last_title = String(first_link.get("title", ""))
+	main2.missions.last_reward = String(first_link.get("reward_text", ""))
+	main2.open_objectives()
+	await _frames(2)
+	check(main2.objectives._last.visible, "the objective card shows the last link")
+	check(main2.objectives._last.text.begins_with("LAST"), "the last line reads as a record", main2.objectives._last.text)
+	main2.close_screens()
+	await _frames(2)
+	main2.missions.last_title = ""
+	main2.missions.last_reward = ""
+
 	# ---- the satchel says what things are for ---------------------------
 	var satchel := Inventory.new()
 	main2.add_child(satchel)

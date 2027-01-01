@@ -89,6 +89,10 @@ const CHAIN := [
 ]
 
 var index := 0
+## The link he just cleared and what it paid, so the card can say where he is
+## as well as what is next.
+var last_title := ""
+var last_reward := ""
 var progress := 0
 var visited := {}
 var beacon_built := false
