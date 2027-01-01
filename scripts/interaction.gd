@@ -28,11 +28,13 @@ func setup(p_player: Player, p_world: World, p_inv: Inventory, p_audio: AudioSyn
 	audio = p_audio
 	prompt_3d = Label3D.new()
 	prompt_3d.text = "[E]  Gather"
-	prompt_3d.font_size = 96
-	prompt_3d.pixel_size = 0.004
+	# small in the world: it sits on a rock a couple of metres away, so it has
+	# to read as a label on the thing, not as a title across the sky
+	prompt_3d.font_size = 72
+	prompt_3d.pixel_size = 0.0011
 	prompt_3d.modulate = Color(0.92, 0.98, 1.0)
 	prompt_3d.outline_modulate = Color(0.02, 0.05, 0.08, 0.9)
-	prompt_3d.outline_size = 18
+	prompt_3d.outline_size = 12
 	prompt_3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	prompt_3d.no_depth_test = true
 	prompt_3d.render_priority = 10
@@ -54,6 +56,7 @@ func _process(delta: float) -> void:
 		return
 
 	_scan_target()
+	_update_prompt_3d()
 
 	# a panel being open stops the drill too: E is not a mining key while the
 	# satchel or the chart has the screen
@@ -154,6 +157,23 @@ func _scan_target() -> void:
 	else:
 		target = null
 		target_label = ""
+
+
+## The deposit's own name sits on the thing he is looking at: the three kinds
+## look alike at distance, and the prompt used to say only "Gather".
+func _update_prompt_3d() -> void:
+	if prompt_3d == null:
+		return
+	if target == null or not is_instance_valid(target) or _locked():
+		prompt_3d.visible = false
+		return
+	prompt_3d.text = prompt_for(target_label)
+	prompt_3d.global_position = target.global_position + Vector3(0, 1.15, 0)
+	prompt_3d.visible = true
+
+
+func prompt_for(label: String) -> String:
+	return "HOLD  E  -  %s" % label.to_upper()
 
 
 func prompt_text() -> String:

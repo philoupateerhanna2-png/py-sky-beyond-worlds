@@ -194,6 +194,18 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- mining names the rock ------------------------------------------
+	check(main2.interactor.prompt_for("Carbon") == "HOLD  E  -  CARBON", "the gather prompt names the deposit", main2.interactor.prompt_for("Carbon"))
+	var fake_deposit := WorldResource.new()
+	main2.add_child(fake_deposit)
+	main2.interactor.target = fake_deposit
+	main2.interactor.target_label = "Sodium"
+	check(main2.interactor.prompt_text().contains("SODIUM"), "the aim prompt names the deposit", main2.interactor.prompt_text())
+	main2.interactor.target = null
+	main2.interactor.target_label = ""
+	fake_deposit.queue_free()
+	await _frames(1)
+
 	# ---- the chart says why to go ---------------------------------------
 	check(main2.world.planet.rich_in in ["ferrite", "carbon", "sodium"], "a world names the material it is rich in", main2.world.planet.rich_in)
 	check(main2.world.planet.threat() >= 0.0, "a world knows whether it has predators")
