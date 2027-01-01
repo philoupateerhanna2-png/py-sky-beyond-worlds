@@ -261,7 +261,7 @@ func board(pilot: Player, audio: AudioSynth) -> void:
 	_cam.current = true
 	if audio:
 		audio.set_engine(true)
-		audio.play("ship", -10.0, 1.0)
+		audio.play("engine_loop", -10.0, 1.0)
 		audio.play("lift", -11.0, 1.0)
 	if world != null:
 		var b := Basis.from_euler(Vector3(0, _flight_yaw, 0))
@@ -295,7 +295,7 @@ func request_land() -> bool:
 	_engine_on = false
 	if _audio:
 		_audio.set_engine(false)
-		_audio.play("ship", -14.0, 0.85)
+		_audio.play("engine_loop", -14.0, 0.85)
 	return true
 
 
@@ -320,8 +320,8 @@ func _touchdown() -> void:
 		_audio.set_engine(false)
 	_engine_on = false
 	if _audio:
-		_audio.play("ship", -13.0, 0.8)
-		_audio.play("land", -8.0, 1.0)
+		_audio.play("engine_loop", -13.0, 0.8)
+		_audio.play("land_thump", -8.0, 1.0)
 	# dust off the pads and a compress of the legs, so the hull arrives with weight
 	for off in [Vector3(0, 0.1, -3.1), Vector3(-1.75, 0.1, 2.2), Vector3(1.75, 0.1, 2.2)]:
 		CombatFX.dust_puff(self, off)
@@ -457,7 +457,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_G:
 			gear_down = not gear_down
 			if _audio != null:
-				_audio.play("ui", -12.0, 0.8)
+				_audio.play("reload", -12.0, 0.8)
 		KEY_L:
 			lights_on = not lights_on
 			if _lamp != null:

@@ -65,6 +65,8 @@ https://creativecommons.org/publicdomain/zero/1.0/
 | metal/ (clink, bing, bong) | metal impacts and clinks | https://opengameart.org/content/metal-impact-sounds | bmaczero |
 | amb/ocean_*.flac | shore break and wash | https://opengameart.org/content/beach-ocean-waves | qubodup |
 | amb/birds-isaiah658.ogg | birdsong bed, 30 s | https://opengameart.org/content/ambient-bird-sounds | isaiah658 |
+| amb/amb_outdoor1_loop.ogg | open outdoor ambience, 30 s | https://opengameart.org/content/amb-outside-1 | kresiek-the-furry |
+| amb/dark_ambiences/ambience-1.wav | low ambient drone | https://opengameart.org/content/dark-ambiences | johndh, nosycat, ogrebane, pfnienow |
 | amb/fire-1.ogg | fire crackle bed | https://opengameart.org/content/fire-crackling | antumdeluge, azorina, stoner-games |
 | amb/wind woosh loop.ogg | takeoff swell | https://opengameart.org/content/wind-whoosh-loop | sketchman3 |
 | amb/wind_amb.ogg | wind bed, 170 s | https://opengameart.org/content/windy-ambient-noise | some-weirdo |

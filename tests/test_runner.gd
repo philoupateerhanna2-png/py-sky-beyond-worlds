@@ -860,8 +860,14 @@ func _run() -> void:
 	# ---- audio -----------------------------------------------------------
 	check(main2.audio.has_stream("step_gravel") and main2.audio.has_stream("music_a"),
 		"the real sound bank is loaded")
-	check(main2.audio.has_stream("footstep") and not main2.audio.has_stream("amb_volcanic"),
-		"old cue names still resolve, dead ones do not")
+	check(not main2.audio.has_stream("footstep") and not main2.audio.has_stream("amb_volcanic"),
+		"no cue name is translated and no dead name resolves")
+	check(main2.audio.has_stream("death_fall") and main2.audio.has_stream("mission")
+		and main2.audio.has_stream("upgrade") and main2.audio.has_stream("lift"),
+		"the cues that were silent or borrowed have their own files")
+	check(main2.audio.has_stream("amb_birds") and main2.audio.has_stream("amb_fire")
+		and main2.audio.has_stream("amb_outdoor") and main2.audio.has_stream("amb_drone"),
+		"every world bed is its own recording")
 	check(AudioServer.get_bus_index("Music") != -1 and AudioServer.get_bus_index("SFX") != -1
 		and AudioServer.get_bus_index("Ambience") != -1, "music, effects and ambience have their own buses")
 	# the mix: three levels, independent, and they survive a save

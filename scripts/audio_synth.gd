@@ -19,21 +19,17 @@ const FILES := {
 	"blaster": false, "growl": false, "hit": false, "impact": false,
 	"swipe": false, "reload": false,
 	"engine_loop": true, "amb_wind": true, "amb_ocean": true,
-	"amb_birds": true, "amb_fire": true, "lift": false,
+	"amb_birds": true, "amb_fire": true, "amb_outdoor": true, "amb_drone": true, "lift": false,
 	"music_a": true, "music_b": true,
 }
 
-## The old cue names, so the game keeps working while the bank is real files.
-const ALIASES := {
-	"ui": "ui_confirm", "laser": "blaster", "mine": "mine_break",
-	"pickup": "pickup_clink", "creature": "growl", "ship": "engine_loop",
-	"land": "land_thump", "death": "death_fall",
-	"footstep": "step_gravel",
-}
+## No cue name is translated any more: every call site asks for the file it
+## wants by name. The map stays empty so a stale name fails a test rather than
+## quietly playing the wrong sound.
+const ALIASES := {}
 
-## Which footfall sample a world's ground sounds like. The recordings are
-## gravel, stone, wood, grass and mud; snow and sand are the nearest of those
-## pitched to suit, and the report says so.
+## Which footfall sample a world's ground sounds like. All seven are real
+## recordings: grass, mud, stone, gravel, wood, and two snow steps.
 const SURFACES := {
 	"verdant": ["step_grass", "step_mud", "step_grass", "step_stone"],
 	"oceanic": ["step_mud", "step_grass", "step_mud", "step_stone"],
@@ -173,12 +169,12 @@ func set_biome_ambience(biome: String) -> void:
 			key = "amb_birds"
 		"volcanic":
 			key = "amb_fire"
-		"frozen":
-			pitch = 1.26
-		"desert":
-			pitch = 0.94
 		"barren", "toxic":
-			pitch = 0.88
+			key = "amb_outdoor"
+		"desert":
+			key = "amb_drone"
+		"frozen":
+			key = "amb_wind"
 	if key == _ambient_key and _ambient.playing:
 		return
 	_ambient_key = key

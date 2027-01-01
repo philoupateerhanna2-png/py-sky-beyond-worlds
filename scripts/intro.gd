@@ -298,7 +298,7 @@ func _close() -> void:
 			if _main.player.camera != null:
 				_main.player.camera.current = true
 		if _main.has_method("audio") and _main.audio != null:
-			_main.audio.play("ui", -13.0, 0.85)
+			_main.audio.play("ui_confirm", -13.0, 0.85)
 	# fade out rather than cutting, then hand over to the game
 	var tw := create_tween()
 	tw.tween_property(self, "modulate:a", 0.0, 0.4)

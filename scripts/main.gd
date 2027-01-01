@@ -86,7 +86,7 @@ func _ready() -> void:
 	add_child(tutorial)
 	tutorial.step_changed.connect(_on_tutorial_step)
 	tutorial.finished.connect(_on_tutorial_finished)
-	tutorial.ding.connect(func() -> void: audio.play("ui", -11.0, 1.35))
+	tutorial.ding.connect(func() -> void: audio.play("ui_move", -11.0, 1.35))
 
 	saves = SaveSystem.new()
 	saves.name = "SaveSystem"
@@ -130,6 +130,7 @@ func _ready() -> void:
 	player.damaged.connect(hud.on_player_damaged)
 	player.damaged.connect(_cap_on_damaged)
 	player.died.connect(hud.on_player_died)
+	player.died.connect(_on_player_died_audio)
 	player.respawned.connect(hud.on_player_respawned)
 	player.respawned.connect(_on_player_respawned)
 	settings.set_quality(1)
@@ -188,6 +189,11 @@ func save_note() -> String:
 	elif secs >= 45:
 		when = "a minute ago"
 	return "Autosave on  -  saved %s" % when
+
+
+## A death is the loudest thing that happens to him, and it was silent.
+func _on_player_died_audio() -> void:
+	audio.play("death_fall", -4.0, 1.0)
 
 
 ## A suit lost is a fact about the run, so it is counted and written down
@@ -929,7 +935,7 @@ func open_menu() -> void:
 
 ## The bar along the bottom of the phone layout opens what used to need a key.
 func _on_touch_panel(name: String) -> void:
-	audio.play("ui", -12.0, 1.0)
+	audio.play("ui_move", -12.0, 1.0)
 	match name:
 		"inv":
 			if character.visible:
@@ -953,7 +959,7 @@ func open_map() -> void:
 	close_screens()
 	star_map.open(destinations, seed_value, visited)
 	_set_world_active(false)
-	audio.play("ui", -12.0, 1.0)
+	audio.play("ui_move", -12.0, 1.0)
 
 
 func open_character() -> void:
@@ -963,7 +969,7 @@ func open_character() -> void:
 	character.refresh()
 	character.visible = true
 	_set_world_active(false)
-	audio.play("ui", -12.0, 1.0)
+	audio.play("ui_move", -12.0, 1.0)
 
 
 func close_screens() -> void:
@@ -993,7 +999,7 @@ func open_pause() -> void:
 	_set_world_active(false)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	audio.play("ui", -12.0, 1.0)
+	audio.play("ui_move", -12.0, 1.0)
 
 
 func close_pause() -> void:
@@ -1006,7 +1012,7 @@ func close_pause() -> void:
 
 
 func _on_pause(action: String) -> void:
-	audio.play("ui", -10.0, 1.1)
+	audio.play("ui_confirm", -10.0, 1.1)
 	match action:
 		"resume":
 			close_pause()
@@ -1039,7 +1045,7 @@ func open_objectives() -> void:
 		objectives.name = "Objectives"
 		add_child(objectives)
 	objectives.open(missions)
-	audio.play("ui", -12.0, 1.0)
+	audio.play("ui_move", -12.0, 1.0)
 
 
 func close_objectives() -> void:
@@ -1048,7 +1054,7 @@ func close_objectives() -> void:
 
 
 func _on_menu(action: String) -> void:
-	audio.play("ui", -10.0, 1.1)
+	audio.play("ui_confirm", -10.0, 1.1)
 	match action:
 		"new":
 			start_new_run()
@@ -1410,7 +1416,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if ship.altitude() < 14.0:
 					ship.land()
 					hud.toast("Touchdown")
-					audio.play("ui", -10.0, 0.9)
+					audio.play("ui_move", -10.0, 0.9)
 				else:
 					hud.toast("Too high to land - descend first")
 			elif _near_ship():
@@ -1443,13 +1449,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F5:
 			if saves.save_game(self):
 				hud.toast("Progress saved")
-				audio.play("ui", -10.0, 1.1)
+				audio.play("ui_move", -10.0, 1.1)
 			else:
 				hud.toast("Save failed")
 		KEY_F9:
 			if saves.load_game(self):
 				hud.toast("Progress loaded")
-				audio.play("ui", -10.0, 0.9)
+				audio.play("ui_move", -10.0, 0.9)
 			else:
 				hud.toast("No save found")
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
@@ -1474,10 +1480,10 @@ func _number(i: int) -> void:
 		return
 	if hud.is_open("craft"):
 		if crafting.craft(i, inventory, player):
-			audio.play("ui", -9.0, 1.2)
+			audio.play("ui_switch", -9.0, 1.2)
 		else:
 			hud.toast("Missing materials")
-			audio.play("ui", -12.0, 0.8)
+			audio.play("ui_confirm", -12.0, 0.8)
 		hud.refresh_crafting(crafting, inventory)
 	elif hud.is_open("map"):
 		if i < destinations.size():
@@ -1488,10 +1494,10 @@ func _number(i: int) -> void:
 			if upgrades.cost_text(tid) == "MAX":
 				hud.toast("Already at max level")
 			elif upgrades.buy(tid, inventory):
-				audio.play("ui", -8.0, 1.3)
+				audio.play("ui_switch", -8.0, 1.3)
 			else:
 				hud.toast("Missing materials")
-				audio.play("ui", -12.0, 0.8)
+				audio.play("ui_confirm", -12.0, 0.8)
 			hud.refresh_upgrades(upgrades, inventory)
 	elif hud.is_open("settings"):
 		if i < 3:
@@ -1530,7 +1536,7 @@ func _toggle(name: String) -> void:
 			hud.refresh_settings(settings)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	player.look_enabled = false
-	audio.play("ui", -12.0, 1.0)
+	audio.play("ui_move", -12.0, 1.0)
 
 
 func _release_mouse() -> void:
@@ -1544,7 +1550,7 @@ func travel(index: int) -> void:
 	hud.hide_all()
 	_release_mouse()
 	hud.toast("Jumping to " + String(dest["name"]))
-	audio.play("ship", -8.0, 1.0)
+	audio.play("engine_loop", -8.0, 1.0)
 	rebuild_world(int(dest["seed"]))
 	settings.apply(get_viewport(), world, player)
 
@@ -1572,7 +1578,7 @@ func on_creature_died(kind: String, species: String, pos: Vector3) -> void:
 	inventory.add(kind, amount)
 	_quiet_gain = false
 	hud.toast("Recovered %d %s" % [amount, inventory.label_for(kind)])
-	audio.play("pickup", -10.0, 1.3)
+	audio.play("pickup_clink", -10.0, 1.3)
 
 
 ## --- missions, upgrades, the beacon and free flight -----------------------
@@ -1620,7 +1626,7 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 	missions.last_reward = reward_text
 	hud.banner("MISSION COMPLETE")
 	hud.toast("%s  -  %s" % [title, reward_text])
-	audio.play("pickup", -6.0, 1.25)
+	audio.play("link", -6.0, 1.0)
 	hud.refresh_inventory()
 	# a link is the natural checkpoint: write it down before he wanders off
 	_autosave()
@@ -1632,12 +1638,13 @@ func _on_objective_complete(_index: int, title: String, reward_text: String) -> 
 func _on_chain_complete() -> void:
 	hud.banner("MISSION CHAIN COMPLETE")
 	hud.toast("Every objective cleared. The system is yours.")
-	audio.play("pickup", -5.0, 0.9)
+	audio.play("mission", -4.0, 1.0)
 
 
 func _on_upgrade_bought(_id: String, level: int, label: String) -> void:
 	upgrades.apply(player, player.blaster)
 	hud.toast("%s  level %d" % [label, level])
+	audio.play("upgrade", -5.0, 1.0)
 	hud.refresh_inventory()
 
 
@@ -1658,7 +1665,7 @@ func _place_beacon(pos: Vector3, announce: bool = true) -> void:
 func _on_beacon_reached() -> void:
 	missions.notify_beacon_reached()
 	hud.toast("Signal beacon reached")
-	audio.play("pickup", -7.0, 1.1)
+	audio.play("link", -7.0, 1.1)
 
 
 ## Cinematic beats own the frame: the HUD leaves while the ship moves and
