@@ -102,6 +102,32 @@ func grant(id: String) -> bool:
 	return true
 
 
+## The numbers this level actually changes, read from the same constants the
+## suit and the rifle are built on, so the panel cannot drift from the game.
+func effect_text(id: String) -> String:
+	var l := level(id)
+	match id:
+		"blaster":
+			var dmg := int(ArcBlaster.DAMAGE + 8.0 * float(l))
+			var mag := ArcBlaster.MAG + 4 * l
+			if l >= max_level(id):
+				return "damage %d, magazine %d  -  maxed" % [dmg, mag]
+			return "damage %d to %d, magazine %d to %d" % [dmg, dmg + 8, mag, mag + 4]
+		"shield":
+			var sh := int(Player.MAX_SHIELD + 30.0 * float(l))
+			var reg := int(Player.SHIELD_REGEN + 3.5 * float(l))
+			if l >= max_level(id):
+				return "shield %d, regen %d  -  maxed" % [sh, reg]
+			return "shield %d to %d, regen %d to %d" % [sh, sh + 30, reg, reg + 3]
+		"jet":
+			var fuel := int(Player.MAX_FUEL + 35.0 * float(l))
+			var lift := int(round((1.0 + 0.18 * float(l)) * 100.0))
+			if l >= max_level(id):
+				return "fuel %d, lift %d%%  -  maxed" % [fuel, lift]
+			return "fuel %d to %d, lift %d%% to %d%%" % [fuel, fuel + 35, lift, lift + 18]
+	return String(track(id).get("effect", ""))
+
+
 func cost_text(id: String) -> String:
 	var cost := next_cost(id)
 	if cost.is_empty():

@@ -1205,7 +1205,7 @@ func refresh_upgrades(upgrades: Upgrades, inv: Inventory) -> void:
 		for k in maxl:
 			pips += "\u25c6" if k < lvl else "\u25c7"
 		var cost := upgrades.cost_text(id)
-		var urow := _row(upgrade_box, i + 1, String(t["name"]), String(t["effect"]), pips + "   " + ("MAX LEVEL" if cost == "MAX" else "Cost: " + cost), afford)
+		var urow := _row(upgrade_box, i + 1, String(t["name"]), upgrades.effect_text(id), pips + "   " + ("MAX LEVEL" if cost == "MAX" else "Cost: " + cost), afford)
 		urow.modulate.a = 1.0 if afford else 0.68
 	_add_line(upgrade_box, "1-3 to buy   U to close", Color(0.55, 0.68, 0.8))
 

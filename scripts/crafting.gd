@@ -59,6 +59,20 @@ func cost_text(index: int) -> String:
 	return ", ".join(parts)
 
 
+## Where a missing material actually comes from, read off the world and the
+## creature code: rock outcrops give ferrite, plants and the docile grazers give
+## carbon, crystal spires and the hostile creatures give sodium. Anything not
+## on this list is made at the fabricator itself.
+const SOURCES := {
+	"ferrite": "from rock outcrops",
+	"carbon": "from plants and grazers",
+	"sodium": "from crystal spires",
+	"plating": "make it here first",
+	"cell": "make it here first",
+	"fuel": "make it here first",
+}
+
+
 var _labels := {"ferrite": "Ferrite", "carbon": "Carbon", "sodium": "Sodium", "plating": "Plating", "cell": "Cell", "fuel": "Fuel"}
 
 
@@ -85,7 +99,10 @@ func missing_text(index: int, inv: Inventory) -> String:
 			best = String(k)
 	if best == "":
 		return ""
-	return "need %d %s" % [best_short, inv.label_for(best)]
+	var from := String(SOURCES.get(best, ""))
+	if from == "":
+		return "need %d %s" % [best_short, inv.label_for(best)]
+	return "need %d %s  -  %s" % [best_short, inv.label_for(best), from]
 
 
 func craft(index: int, inv: Inventory, player: Player) -> bool:

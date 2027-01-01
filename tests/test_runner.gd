@@ -194,6 +194,25 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- a missing material names where it comes from --------------------
+	var bare := Inventory.new()
+	main2.add_child(bare)
+	await _frames(1)
+	check(main2.crafting.missing_text(0, bare).contains("rock outcrops"), "a missing material names its source", main2.crafting.missing_text(0, bare))
+	check(main2.crafting.missing_text(1, bare).contains("plants and grazers") or main2.crafting.missing_text(1, bare).contains("crystal spires"), "carbon names its source", main2.crafting.missing_text(1, bare))
+	check(main2.crafting.missing_text(3, bare).contains("make it here first"), "an intermediate names the fabricator", main2.crafting.missing_text(3, bare))
+	bare.queue_free()
+	await _frames(1)
+
+	# ---- an upgrade says the number it changes ---------------------------
+	var blaster_level: int = main2.upgrades.level("blaster")
+	main2.upgrades.levels["blaster"] = 2
+	check(main2.upgrades.effect_text("blaster").contains("damage 40 to 48"), "the blaster names its real damage step", main2.upgrades.effect_text("blaster"))
+	main2.upgrades.levels["blaster"] = blaster_level
+	var shield_level: int = main2.upgrades.level("shield")
+	var shield_now := int(Player.MAX_SHIELD + 30.0 * float(shield_level))
+	check(main2.upgrades.effect_text("shield").contains("shield %d to %d" % [shield_now, shield_now + 30]), "the shield names its real shield step", main2.upgrades.effect_text("shield"))
+
 	# ---- saving says when it happened, death says what it costs ----------
 	main2._last_save_msec = 0
 	check(main2.save_note().contains("not saved yet"), "before a save the note says so", main2.save_note())
