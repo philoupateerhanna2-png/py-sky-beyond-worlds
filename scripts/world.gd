@@ -408,7 +408,9 @@ func apply_quality(level: int) -> void:
 			chunks_per_frame = 2
 	if sun:
 		sun.shadow_enabled = quality > 0
-		sun.directional_shadow_max_distance = [45.0, 70.0, 110.0][quality]
+		# Medium drops from 70 to 55 m: past that the cascade was paying for
+		# shadow texels the player cannot resolve anyway
+		sun.directional_shadow_max_distance = [45.0, 55.0, 110.0][quality]
 	if weather:
 		var mult: float = [0.4, 1.0, 1.6][quality]
 		weather.amount = int(220.0 * mult)
@@ -516,7 +518,7 @@ func _make_chunk(c: Vector2i) -> void:
 		"trunk": trunk_mat,
 		"canopy": canopy_mat,
 		"leaves": Foliage.leaf_material(planet.foliage_color()),
-	}, mined, quality >= 2)
+	}, mined, quality >= 2 and Vector2(float(c.x - _last_coord.x), float(c.y - _last_coord.y)).length() <= 1.5)
 	chunks[c] = chunk
 
 

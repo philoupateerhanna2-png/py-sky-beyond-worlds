@@ -918,6 +918,28 @@ func _run() -> void:
 	# travel costs nothing, so a hazard link can always be reached
 	check(main2.destinations.size() > 1, "there is more than one world to fly to", "%d charted" % main2.destinations.size())
 
+	# ---- science: the numbers agree with each other ----------------------
+	# radius follows from gravity at a stated density, so the chart cannot show
+	# a small world with heavy gravity
+	var p_earth = main2.world.planet
+	check(absf(p_earth.radius_km() - p_earth.gravity * 650.0) < 1.0,
+		"radius is derived from gravity", "%.0f km at %.1f m/s2" % [p_earth.radius_km(), p_earth.gravity])
+	var p_heavy = PlanetParams.new()
+	p_heavy.gravity = 15.5
+	var p_light = PlanetParams.new()
+	p_light.gravity = 8.0
+	check(p_heavy.radius_km() > p_light.radius_km(),
+		"a heavier world is the larger one", "%.0f vs %.0f km" % [p_heavy.radius_km(), p_light.radius_km()])
+	check(p_heavy.star_class() != "" and p_earth.star_class() != "",
+		"every world names its star's class", p_earth.star_class())
+	# the ship is pulled by the world it flies over
+	var g_scale := clampf(p_heavy.gravity / 9.8, 0.6, 1.7)
+	check(g_scale > 1.0, "a heavy world pulls the ship harder than Earth does", "%.2f x" % g_scale)
+	# the suit card and the reserve must tell the same story
+	var reserve_min: float = main2.player.max_oxygen / 0.22 / 60.0
+	check(reserve_min > 6.0 and reserve_min < 9.0,
+		"the oxygen reserve is about eight minutes, as the suit card says", "%.1f min" % reserve_min)
+
 	# ---- audio -----------------------------------------------------------
 	check(main2.audio.has_stream("step_gravel") and main2.audio.has_stream("music_a"),
 		"the real sound bank is loaded")

@@ -198,7 +198,7 @@ func _build_vitals() -> void:
 	var rows := [
 		["health", "HEALTH", Color(0.88, 0.25, 0.28)],
 		["shield", "SHIELD", Color(0.35, 0.85, 1.0)],
-		["oxygen", "OXYGEN", Color(0.4, 0.6, 1.0)],
+		["oxygen", "O2 RESERVE", Color(0.4, 0.6, 1.0)],
 		["fuel", "JETPACK", Color(0.98, 0.82, 0.3)],
 	]
 	var icons := {"health": "heart", "shield": "shield", "oxygen": "oxygen", "fuel": "fuel"}
@@ -699,7 +699,9 @@ func set_ship_status(shield: float, shield_max: float, hull: float, hull_max: fl
 		return
 	ship_shield_fill.size.x = 148.0 * clampf(shield / maxf(shield_max, 0.01), 0.0, 1.0)
 	ship_hull_fill.size.x = 148.0 * clampf(hull / maxf(hull_max, 0.01), 0.0, 1.0)
-	ship_target.text = "DESTINATION  %.1f km" % (target_m / 1000.0)
+	var tk := "DESTINATION  %.1f km" % (target_m / 1000.0)
+	if tk != ship_target.text:
+		ship_target.text = tk
 
 
 func _build_center() -> void:
@@ -876,6 +878,10 @@ func _build_panels() -> void:
 		["ANYWHERE", ""],
 		["M", "orbital chart"], ["P", "graphics"], ["H", "this screen"],
 		["BACKSPACE", "end the teaching"], ["F5 / F9", "save, load"], ["ESC", "menu"],
+		["WHAT THE SUIT DOES", ""],
+		["O2 RESERVE", "about 8 minutes, refilled beside the ship"],
+		["IN VACUUM", "sound reaches him through the hull"],
+		["ORBIT VIEW", "not to scale, the globe is drawn to fit"],
 	]
 	# two columns, contexts in reading order, nothing below the fold
 	var cols := HBoxContainer.new()
@@ -1071,7 +1077,16 @@ func on_player_respawned(penalty: String) -> void:
 	toast(penalty)
 
 
+var _c_head := -9999.0
+var _c_dist := -9999
+
+
 func set_compass(heading_deg: float, distance_m: float) -> void:
+	var di := int(distance_m)
+	if absf(heading_deg - _c_head) < 0.35 and di == _c_dist:
+		return
+	_c_head = heading_deg
+	_c_dist = di
 	for a in compass_letters.keys():
 		var l: Label = compass_letters[a]
 		var delta: float = wrapf(float(a) - heading_deg, -180.0, 180.0)
@@ -1083,7 +1098,14 @@ func set_compass(heading_deg: float, distance_m: float) -> void:
 	compass_dist.text = "%d m" % int(distance_m)
 
 
+var _m_key := ""
+
+
 func set_mission(title: String, line: String, distance_m: float, frac: float = -1.0, reward: String = "") -> void:
+	var key := "%s|%s|%d|%d|%s" % [title, line, int(distance_m), int(round(frac * 100.0)), reward]
+	if key == _m_key:
+		return
+	_m_key = key
 	mission_title.text = title
 	mission_line.text = line
 	# a link that has nothing to walk to yet says so rather than showing a range
@@ -1118,7 +1140,7 @@ func toast(text: String) -> void:
 func set_prompt(text: String) -> void:
 	# nothing permanent at the bottom of the screen: a moment speaks through
 	# the cue line, and the keys live in the help screen
-	if prompt_label != null:
+	if prompt_label != null and prompt_label.text != "":
 		prompt_label.visible = false
 		prompt_label.text = ""
 

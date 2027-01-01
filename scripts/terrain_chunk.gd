@@ -109,7 +109,7 @@ func build(p_planet: PlanetParams, p_coord: Vector2i, mats: Dictionary, mined: D
 
 	_spawn_deposits(mined)
 	if planet.biome == "earth":
-		_spawn_earth(mats)
+		_spawn_earth(mats, props_shadow)
 	elif planet.biome in BiomeFlora.OWN_FLORA:
 		_spawn_props(props_shadow, mats)
 		_spawn_biome_flora(mats, props_shadow)
@@ -307,7 +307,7 @@ static var _bark: StandardMaterial3D
 static var _leaves: Array = []
 
 
-func _spawn_earth(mats: Dictionary) -> void:
+func _spawn_earth(mats: Dictionary, props_shadow: bool = false) -> void:
 	# woodland, shrubs and weathered rock for the home world
 	if _bark == null:
 		_bark = StandardMaterial3D.new()
@@ -382,10 +382,10 @@ func _spawn_earth(mats: Dictionary) -> void:
 			b = b.scaled(Vector3(rs * rng.randf_range(0.8, 1.5), rs * rng.randf_range(0.45, 0.95), rs * rng.randf_range(0.8, 1.5)))
 			rocks.append(Transform3D(b, Vector3(ox0 + dx, bh + rs * 0.16, oz0 + dz)))
 	for v in 4:
-		_add_mm(Foliage.trunk(v), trees[v], _bark, Color.WHITE, true, rng)
-		_add_mm(Foliage.canopy(v), trees[v], _leaves[v], Color.WHITE, true, rng)
-	_add_mm(Foliage.bush(), bushes, _leaves[0], Color.WHITE, true, rng)
-	_add_mm(Props.boulder_mesh(), rocks, mats.get("rock"), Color(0.8, 0.78, 0.74), true, rng)
+		_add_mm(Foliage.trunk(v), trees[v], _bark, Color.WHITE, props_shadow, rng)
+		_add_mm(Foliage.canopy(v), trees[v], _leaves[v], Color.WHITE, props_shadow, rng)
+	_add_mm(Foliage.bush(), bushes, _leaves[0], Color.WHITE, props_shadow, rng)
+	_add_mm(Props.boulder_mesh(), rocks, mats.get("rock"), Color(0.8, 0.78, 0.74), props_shadow, rng)
 
 
 func _add_mm(mesh: Mesh, xf: Array, mat: Material, col: Color, shadows: bool, rng: RandomNumberGenerator) -> void:

@@ -194,7 +194,7 @@ func _draw_map() -> void:
 	_text(Vector2(50, 351), "%s world" % p.biome.capitalize(), 12, CYAN)
 	var walked_here: bool = visited.has(str(int(destinations[selected]["seed"]))) or int(destinations[selected]["seed"]) == current_seed
 	var rows := [["RICH IN", String(p.rich_in).capitalize()], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
-		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["GRAVITY", "%.1f m/s2" % p.gravity],
+		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["GRAVITY", "%.1f m/s2" % p.gravity], ["RADIUS", "%d km" % int(p.radius_km())], ["STAR", p.star_class()],
 		["WEATHER", p.weather.capitalize()], ["HAZARD", p.hazard.capitalize()], ["WATER", "Present" if p.has_water else "None"],
 		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")],
 		["WALKED", "Yes" if walked_here else "Not yet"]]

@@ -579,7 +579,11 @@ func _air(delta: float) -> void:
 		lift += FLY_ACCEL * 0.5
 	target_v.y += lift
 	velocity = velocity.move_toward(target_v, FLY_ACCEL * delta * 1.6)
-	velocity.y -= FLY_GRAVITY * delta * clampf(1.0 - absf(_throttle), 0.15, 1.0)
+	# the same pull the pilot feels on foot, so a heavy world is heavy in the air
+	var g_scale := 1.0
+	if world != null and world.planet != null:
+		g_scale = clampf(world.planet.gravity / 9.8, 0.6, 1.7)
+	velocity.y -= FLY_GRAVITY * g_scale * delta * clampf(1.0 - absf(_throttle), 0.15, 1.0)
 	global_position += velocity * delta
 	# bank into turns and pitch the hull with the nose
 	var yaw_delta := wrapf(_flight_yaw - _prev_yaw, -PI, PI) / maxf(delta, 0.0001)

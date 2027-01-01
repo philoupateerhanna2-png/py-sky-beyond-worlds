@@ -41,6 +41,28 @@ var weather: String = "clear"
 var temperature_c: int = 18
 var atmosphere: String = "Stable"
 
+## Surface radius implied by the surface gravity, for a rocky body of 5,500
+## kg/m3: g = (4/3) pi G rho R, so R = 3g / (4 pi G rho) = 650 km per m/s2.
+## The gravity is what the game plays with; the radius follows from it.
+func radius_km() -> float:
+	return gravity * 650.0
+
+
+## The star's class, read off the colour of its light. Indicative only: this is
+## a label derived from a tint, not a spectrum.
+func star_class() -> String:
+	var warm := sun_color.r - sun_color.b
+	if warm > 0.22:
+		return "M (red dwarf)"
+	if warm > 0.08:
+		return "K (orange)"
+	if warm > -0.02:
+		return "G (yellow)"
+	if warm > -0.10:
+		return "F (white)"
+	return "A (blue-white)"
+
+
 ## Which of the three surface materials this world is richest in. Every world
 ## carries all three; the chart names the one worth coming here for.
 var rich_in: String = "ferrite"

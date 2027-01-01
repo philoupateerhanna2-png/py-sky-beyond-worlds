@@ -33,7 +33,7 @@ func _ready() -> void:
 	rule.size = Vector2(1200, 1)
 	root.add_child(rule)
 
-	var gear := [["portrait", "HELMET", "Sealed visor, 40 h air"], ["shield", "PRESSURE SUIT", "Impact shell, shield 100"],
+	var gear := [["portrait", "HELMET", "Sealed visor, 8 min reserve"], ["shield", "PRESSURE SUIT", "Impact shell, shield 100"],
 		["fuel", "JETPACK", "Ring reactor thruster"], ["rifle", "ARC BLASTER", "24 round energy rifle"], ["drill", "MINING BEAM", "Hold E on a deposit"]]
 	for i in gear.size():
 		var y := 96 + i * 108
