@@ -143,15 +143,20 @@ func refresh() -> void:
 		sb.border_color = Color(CYAN, 0.22)
 		sb.set_border_width_all(1)
 		cell.add_theme_stylebox_override("panel", sb)
-		cell.custom_minimum_size = Vector2(90, 80)
+		cell.custom_minimum_size = Vector2(100, 84)
 		_grid.add_child(cell)
 		if i < keys.size():
 			var id := String(keys[i])
-			var icon := HudArt.make(id, inventory.color_for(id), Vector2(38, 38))
-			icon.position = Vector2(26, 12)
+			var icon := HudArt.make(id, inventory.color_for(id), Vector2(32, 32))
+			icon.position = Vector2(34, 6)
 			cell.add_child(icon)
-			_label(cell, inventory.label_for(id), Vector2(6, 58), 10, Color(0.75, 0.86, 0.92))
-			_label(cell, str(int(inventory.items[id])), Vector2(66, 4), 14, Color.WHITE)
+			_label(cell, inventory.label_for(id), Vector2(6, 40), 10, Color(0.75, 0.86, 0.92))
+			_label(cell, str(int(inventory.items[id])), Vector2(76, 2), 13, Color.WHITE)
+			# what the thing is for, so the grid reads as a plan and not a tally
+			var use := _label(cell, inventory.use_text(id).to_lower(), Vector2(6, 52), 8, Color(0.52, 0.64, 0.74))
+			use.custom_minimum_size = Vector2(88, 0)
+			use.size = Vector2(88, 30)
+			use.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if inventory:
 		_cap.text = "%d / %d" % [inventory.total(), inventory.capacity]
 

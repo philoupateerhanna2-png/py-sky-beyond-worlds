@@ -194,6 +194,17 @@ func _run() -> void:
 	check(main2.player.blaster.damage > dmg_before, "upgrade raised blaster damage", "%.0f -> %.0f" % [dmg_before, main2.player.blaster.damage])
 	check(main2.player.blaster.mag > ArcBlaster.MAG, "upgrade raised the magazine", "%d" % main2.player.blaster.mag)
 
+	# ---- the satchel says what things are for ---------------------------
+	var satchel := Inventory.new()
+	main2.add_child(satchel)
+	await _frames(1)
+	check(satchel.use_text("ferrite").contains("Plating"), "ferrite names what eats it", satchel.use_text("ferrite"))
+	check(satchel.use_text("ferrite").contains("upgrades"), "ferrite names the upgrades", satchel.use_text("ferrite"))
+	check(satchel.use_text("carbon") == "Fuel, upgrades", "carbon names its uses", satchel.use_text("carbon"))
+	check(satchel.use_text("beacon") == "Marks this world", "the beacon names its use", satchel.use_text("beacon"))
+	satchel.queue_free()
+	await _frames(1)
+
 	# ---- mining names the rock ------------------------------------------
 	check(main2.interactor.prompt_for("Carbon") == "HOLD  E  -  CARBON", "the gather prompt names the deposit", main2.interactor.prompt_for("Carbon"))
 	var fake_deposit := WorldResource.new()

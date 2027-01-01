@@ -19,6 +19,37 @@ var items := {}
 var capacity := 250
 
 
+## What a thing in the satchel is for, read from the recipes and the upgrade
+## tracks themselves, so the list cannot drift from what the game consumes.
+func use_text(id: String) -> String:
+	match id:
+		"fuel":
+			return "Fills the jetpack"
+		"beacon":
+			return "Marks this world"
+	var uses: Array[String] = []
+	for r in Crafting.RECIPES:
+		var inputs: Dictionary = r["inputs"]
+		if inputs.has(id):
+			var short: String = String(r["name"])
+			short = short.replace("Metal ", "").replace(" Canister", "").replace("Power ", "").replace("Signal ", "")
+			uses.append(short)
+	var upgrade_use := false
+	for t in Upgrades.TRACKS:
+		var costs: Array = t["costs"]
+		for c in costs:
+			if (c as Dictionary).has(id):
+				upgrade_use = true
+				break
+		if upgrade_use:
+			break
+	if upgrade_use:
+		uses.append("upgrades")
+	if uses.is_empty():
+		return "No use yet"
+	return ", ".join(uses)
+
+
 func add(id: String, amount: int) -> void:
 	if amount <= 0:
 		return

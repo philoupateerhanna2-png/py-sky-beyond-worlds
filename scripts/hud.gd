@@ -1159,7 +1159,7 @@ func refresh_inventory() -> void:
 		for k in inventory.items.keys():
 			var id := String(k)
 			n += 1
-			_row(inventory_box, n, inventory.label_for(id), "held in the satchel", "x%d" % int(inventory.items[id]), true)
+			_row(inventory_box, n, inventory.label_for(id), inventory.use_text(id), "x%d" % int(inventory.items[id]), true)
 	var cap := _label("%d / %d slots used" % [inventory.total(), inventory.capacity], 11, DIM)
 	inventory_box.add_child(cap)
 	_refresh_hotbar()
