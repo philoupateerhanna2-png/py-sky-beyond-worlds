@@ -217,6 +217,16 @@ func death_line() -> String:
 	return "Suit lost %d times  -  %s" % [deaths, keeps]
 
 
+## What leaving right now would cost him, in the one sentence the quit
+## question needs. Read from the save clock, not from hope.
+func quit_warning() -> String:
+	if _last_save_msec <= 0:
+		return "Nothing has been saved this session. Quitting loses the run."
+	if int((Time.get_ticks_msec() - _last_save_msec) / 1000.0) < 20:
+		return "Everything up to a moment ago is already saved."
+	return "Progress since the last autosave is lost."
+
+
 ## The line under the title screen: where the save he would continue from is.
 ## Empty when there is nothing to continue, so the screen says nothing rather
 ## than printing a build number at him.
@@ -514,6 +524,15 @@ func capture_view(view: String) -> void:
 	if view == "death":
 		# the death screen as he sees it, over the world he just lost
 		hud.on_player_died()
+		return
+	if view == "pausequit" or view == "pausequitunsaved":
+		# the question as he meets it, with and without a save behind him
+		if view == "pausequit":
+			_autosave()
+		else:
+			_last_save_msec = 0
+		open_pause()
+		pause_menu.ask_quit()
 		return
 	if view == "pausedead":
 		# the pause screen after a few lost suits: counted, written to the file,
@@ -965,6 +984,7 @@ func open_pause() -> void:
 	pause_menu.note = save_note()
 	pause_menu.where = run_facts()
 	pause_menu.cost = death_line()
+	pause_menu.quit_note = quit_warning()
 	add_child(pause_menu)
 	pause_menu.chosen.connect(_on_pause)
 	_set_world_active(false)
@@ -1000,6 +1020,11 @@ func _on_pause(action: String) -> void:
 		"title":
 			close_pause()
 			open_menu()
+		"quit_save":
+			# the safe way out: write the run down, then close
+			if saves.save_game(self):
+				_last_save_msec = Time.get_ticks_msec()
+			get_tree().quit()
 		"quit":
 			get_tree().quit()
 

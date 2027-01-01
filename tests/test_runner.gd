@@ -819,6 +819,35 @@ func _run() -> void:
 		"the pause line still says what a death cost after a reload", main2.death_line())
 	main2.deaths = 0
 
+	# ---- quitting asks first ---------------------------------------------
+	main2.open_pause()
+	await _frames(4)
+	var pm = main2.pause_menu
+	check(pm != null and pm._confirm != null and not pm._confirm.visible,
+		"the pause list is what he meets first")
+	pm.ask_quit()
+	await _frames(2)
+	check(pm._confirm.visible and not pm._box.visible,
+		"quitting puts the question up in place of the list")
+	var ways := []
+	for c in pm._confirm.get_children():
+		if c is Button:
+			ways.append((c as Button).text.strip_edges())
+	check(ways.has("SAVE AND QUIT") and ways.has("QUIT WITHOUT SAVING") and ways.has("CANCEL"),
+		"the question offers all three ways out", str(ways))
+	check(pm.quit_note != "", "the question says what quitting would cost", pm.quit_note)
+	pm._show_list()
+	await _frames(2)
+	check(pm._box.visible and not pm._confirm.visible, "cancelling goes back to the list")
+	main2.close_pause()
+	await _frames(2)
+	main2._last_save_msec = 0
+	check(main2.quit_warning().contains("Nothing has been saved"),
+		"an unsaved run is warned about", main2.quit_warning())
+	main2._last_save_msec = Time.get_ticks_msec()
+	check(main2.quit_warning().contains("already saved"),
+		"a run saved a moment ago says so", main2.quit_warning())
+
 	# ---- air -------------------------------------------------------------
 	check(main2.player.air_supplied == main2.world.planet.atmosphere.to_lower().begins_with("breathable"),
 		"the suit reads the sky it is standing under", "%s" % main2.world.planet.atmosphere)
