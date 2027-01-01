@@ -957,7 +957,7 @@ func _on_touch_panel(name: String) -> void:
 
 func open_map() -> void:
 	close_screens()
-	star_map.open(destinations, seed_value, visited)
+	star_map.open(destinations, seed_value, visited, missions.chart_range)
 	_set_world_active(false)
 	audio.play("ui_move", -12.0, 1.0)
 
@@ -1330,6 +1330,13 @@ func _process(delta: float) -> void:
 	if ship != null and is_instance_valid(ship):
 		ship_dist = player.global_position.distance_to(ship.global_position)
 	hud.set_compass(heading, (ship.altitude() if flying else ship_dist))
+	# one waypoint for the nearest pylon, never a crowd of them
+	if beacon != null and is_instance_valid(beacon):
+		var tb := beacon.global_position - player.global_position
+		var bdelta := wrapf(rad_to_deg(atan2(tb.x, -tb.z)) - heading, -180.0, 180.0)
+		hud.set_beacon_waypoint(bdelta, Vector2(tb.x, tb.z).length())
+	else:
+		hud.clear_beacon_waypoint()
 	# mission readout: distance follows whatever the current objective points at.
 	# -1 means "there is nothing to walk to yet", which is not the ship's range.
 	var mdist := -1.0 if missions.current_id() == "beacon" and (beacon == null or not is_instance_valid(beacon)) else ship_dist
@@ -1665,8 +1672,12 @@ func _place_beacon(pos: Vector3, announce: bool = true) -> void:
 
 
 func _on_beacon_reached() -> void:
+	var before: int = missions.chart_range
 	missions.notify_beacon_reached()
-	hud.toast("Signal beacon reached")
+	if missions.chart_range > before:
+		hud.toast("Signal beacon reached - chart range %d of %d" % [missions.chart_range, destinations.size()])
+	else:
+		hud.toast("Signal beacon reached")
 	audio.play("link", -7.0, 1.1)
 
 

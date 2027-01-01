@@ -983,6 +983,25 @@ func _run() -> void:
 	check(repeats == 0, "a footfall never repeats the sample before it", "12 steps, %d repeats" % repeats)
 	check(main2.audio._surface.size() > 1, "the ground he walks on picks the footfall set", str(main2.audio._surface))
 	check(main2.audio._music.playing, "music is running and is not restarted by anything on this path")
+	# ---- the beacon pays off: chart range and one waypoint ----------------
+	var m3 := MissionManager.new()
+	m3.reset()
+	var start_range: int = m3.chart_range
+	m3.notify_beacon_reached()
+	check(m3.chart_range == start_range + 1, "reaching a beacon extends the chart by one system",
+		"%d -> %d" % [start_range, m3.chart_range])
+	m3.notify_beacon_reached()
+	check(m3.chart_range == start_range + 2, "a second pylon extends it again", "%d" % m3.chart_range)
+	var snap: Dictionary = m3.to_dict()
+	var m4b := MissionManager.new()
+	m4b.reset()
+	m4b.from_dict(snap)
+	check(m4b.chart_range == m3.chart_range, "the chart range survives a save and a reload", "%d" % m4b.chart_range)
+	main2.hud.set_beacon_waypoint(24.0, 118.0)
+	check(main2.hud._beacon_mark.visible and main2.hud._beacon_dist.text == "118 m",
+		"the compass carries one beacon waypoint with its range", main2.hud._beacon_dist.text)
+	main2.hud.clear_beacon_waypoint()
+	check(not main2.hud._beacon_mark.visible, "the waypoint clears when there is no pylon")
 
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:

@@ -96,6 +96,9 @@ var last_reward := ""
 var progress := 0
 var visited := {}
 var beacon_built := false
+## How many systems the chart resolves in detail. Each signal beacon he reaches
+## pushes it out by one, so the pylon pays off in information, not only in XP.
+var chart_range := 4
 var beacon_reached := false
 
 
@@ -188,6 +191,9 @@ func notify_beacon_built() -> void:
 
 
 func notify_beacon_reached() -> void:
+	# every pylon he walks to widens the chart, not only the first one
+	if chart_range < 11:
+		chart_range += 1
 	if beacon_reached:
 		return
 	beacon_reached = true
@@ -226,6 +232,7 @@ func to_dict() -> Dictionary:
 		"visited": visited.keys(),
 		"beacon_built": beacon_built,
 		"beacon_reached": beacon_reached,
+		"chart_range": chart_range,
 	}
 
 
@@ -237,4 +244,5 @@ func from_dict(d: Dictionary) -> void:
 		visited[int(s)] = true
 	beacon_built = bool(d.get("beacon_built", false))
 	beacon_reached = bool(d.get("beacon_reached", false))
+	chart_range = clampi(int(d.get("chart_range", 4)), 4, 11)
 	changed.emit()

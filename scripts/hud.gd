@@ -17,6 +17,9 @@ var vitals_panel: Panel
 var bars := {}
 var compass: Control
 var compass_letters := {}
+var _beacon_mark: Control
+var _beacon_dist: Label
+var _bc_key := ""
 var compass_dist: Label
 var mission_panel: PanelContainer
 var mission_title: Label
@@ -271,6 +274,15 @@ func _build_compass() -> void:
 		tick.position = Vector2(10 + k * 12, 26)
 		tick.size = Vector2(1, 5 if k % 5 == 0 else 3)
 		compass.add_child(tick)
+	_beacon_mark = HudArt.make("diamond", Color(0.55, 0.95, 1.0), Vector2(13, 13))
+	_beacon_mark.position = Vector2(244, 32)
+	_beacon_mark.visible = false
+	compass.add_child(_beacon_mark)
+	_beacon_dist = _label("", 10, Color(0.55, 0.95, 1.0))
+	_beacon_dist.size = Vector2(90, 14)
+	_beacon_dist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_beacon_dist.visible = false
+	compass.add_child(_beacon_dist)
 	var marker := HudArt.make("diamond", ACCENT, Vector2(18, 18))
 	marker.position = Vector2(241, -5)
 	compass.add_child(marker)
@@ -797,8 +809,12 @@ func _build_center() -> void:
 	death_note.position = Vector2(0, 384)
 	death_note.size = Vector2(1280, 24)
 	death_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	death_foot = _label("", 13, Color(0.82, 0.88, 0.94, 0.62))
-	death_foot.position = Vector2(24, 700)
+	# same place and weight as the pause screen's "esc resume", so the game has
+	# one corner where it says how to leave a screen
+	death_foot = _label("", 12, Color(0.78, 0.86, 0.94))
+	death_foot.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 0.8))
+	death_foot.add_theme_constant_override("outline_size", 3)
+	death_foot.position = Vector2(80, 660)
 	death_foot.size = Vector2(400, 20)
 	death_foot.visible = false
 	death_overlay.add_child(death_note)
@@ -1093,6 +1109,11 @@ func on_player_died() -> void:
 	if death_foot != null:
 		death_foot.text = "any key  wake up"
 		death_foot.visible = true
+		# one pulse when the overlay appears, then it rests
+		death_foot.modulate.a = 0.25
+		var ft := create_tween()
+		ft.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		ft.tween_property(death_foot, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
 	death_overlay.color = Color(0.08, 0.0, 0.0, 0.62)
 	# the readouts behind a dead suit say nothing useful and contradict the
 	# note: a full shield bar on a lost suit is a lie on screen
@@ -1136,6 +1157,31 @@ func set_compass(heading_deg: float, distance_m: float) -> void:
 
 
 var _m_key := ""
+
+
+## One waypoint for the nearest pylon. Six markers on one strip is noise, so
+## the compass carries the nearest and the chart carries the rest.
+func set_beacon_waypoint(delta_deg: float, distance_m: float) -> void:
+	if _beacon_mark == null:
+		return
+	var key := "%d|%d" % [int(delta_deg), int(distance_m)]
+	if key == _bc_key:
+		return
+	_bc_key = key
+	var x := clampf(238.0 + delta_deg * 2.1, 10.0, 490.0)
+	_beacon_mark.visible = true
+	_beacon_mark.position = Vector2(x - 6.0, 32.0)
+	_beacon_dist.visible = true
+	_beacon_dist.text = "%d m" % int(distance_m)
+	_beacon_dist.position = Vector2(x - 45.0, 44.0)
+
+
+func clear_beacon_waypoint() -> void:
+	if _beacon_mark == null or _bc_key == "":
+		return
+	_bc_key = ""
+	_beacon_mark.visible = false
+	_beacon_dist.visible = false
 
 
 func set_mission(title: String, line: String, distance_m: float, frac: float = -1.0, reward: String = "") -> void:

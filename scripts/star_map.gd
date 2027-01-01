@@ -19,6 +19,8 @@ var _canvas: Control
 var _stars: Array = []
 var _spots: Array = []
 var _t := 0.0
+## Systems the chart resolves in detail, in order of distance from Earth.
+var chart_range := 11
 
 
 func _ready() -> void:
@@ -36,8 +38,9 @@ func _ready() -> void:
 		_stars.append([Vector2(rng.randf() * 1280, rng.randf() * 720), rng.randf_range(0.5, 1.5), rng.randf_range(0.15, 0.8)])
 
 
-func open(p_destinations: Array, p_current_seed: int, p_visited: Dictionary = {}) -> void:
+func open(p_destinations: Array, p_current_seed: int, p_visited: Dictionary = {}, p_chart_range: int = 11) -> void:
 	destinations = p_destinations
+	chart_range = clampi(p_chart_range, 1, p_destinations.size())
 	current_seed = p_current_seed
 	visited = p_visited
 	_planets.clear()
@@ -181,7 +184,8 @@ func _draw_map() -> void:
 		_text(rc.position + Vector2(56, 22), String(destinations[i]["name"]).to_upper(), 13, TEXT)
 		var here := int(destinations[i]["seed"]) == current_seed
 		var walked: bool = visited.has(str(int(destinations[i]["seed"])))
-		_text(rc.position + Vector2(56, 41), "You are here" if here else String(destinations[i]["biome"]).capitalize() + " world", 11, Color(1.0, 0.82, 0.35) if here else DIM)
+		var sub := "You are here" if here else ("Uncharted system" if i >= chart_range else String(destinations[i]["biome"]).capitalize() + " world")
+		_text(rc.position + Vector2(56, 41), sub, 11, Color(1.0, 0.82, 0.35) if here else DIM)
 		if walked and not here:
 			# a mark for a world he has stood on, quiet: one small diamond
 			c.draw_colored_polygon(PackedVector2Array([rc.position + Vector2(272, 22), rc.position + Vector2(278, 28), rc.position + Vector2(272, 34), rc.position + Vector2(266, 28)]), Color(CYAN, 0.85))
@@ -193,11 +197,16 @@ func _draw_map() -> void:
 	_text(Vector2(50, 332), p.planet_name.to_upper(), 21, TEXT)
 	_text(Vector2(50, 351), "%s world" % p.biome.capitalize(), 12, CYAN)
 	var walked_here: bool = visited.has(str(int(destinations[selected]["seed"]))) or int(destinations[selected]["seed"]) == current_seed
+	var charted: bool = selected < chart_range
 	var rows := [["RICH IN", String(p.rich_in).capitalize()], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
 		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["GRAVITY", "%.1f m/s2" % p.gravity], ["RADIUS", "%d km" % int(p.radius_km())], ["STAR", p.star_class()],
 		["WEATHER", p.weather.capitalize()], ["HAZARD", p.hazard.capitalize()], ["WATER", "Present" if p.has_water else "None"],
 		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")],
 		["WALKED", "Yes" if walked_here else "Not yet"]]
+	if not charted:
+		# beyond the chart's reach: he can still fly there, but the surface
+		# readout is what a beacon buys him
+		rows = [["STATUS", "Uncharted"], ["RADIUS", "unknown"], ["GRAVITY", "unknown"], ["HAZARD", "unknown"]]
 	var y := 378.0
 	for r in rows:
 		var hot: bool = String(r[0]) == "RICH IN" or (String(r[0]) == "PREDATORS" and String(r[1]) == "Present")
@@ -205,6 +214,9 @@ func _draw_map() -> void:
 		_text(Vector2(150, y), r[1], 12, Color(1.0, 0.88, 0.6) if hot else TEXT)
 		c.draw_line(Vector2(50, y + 6), Vector2(288, y + 6), Color(CYAN, 0.15), 1.0)
 		y += 19.0
+	if not charted:
+		_text(Vector2(50, y + 6), "Reach a signal beacon to extend the chart", 10, Color(1.0, 0.84, 0.45), 240)
+	_text(Vector2(34, 144), "CHART RANGE  %d OF %d SYSTEMS" % [chart_range, destinations.size()], 10, CYAN, 270)
 	var here_now := int(destinations[selected]["seed"]) == current_seed
 	_cut_box(_jump_rect(), Color(0.05, 0.15, 0.16) if here_now else Color(0.10, 0.45, 0.46), Color(CYAN, 0.9))
 	_text(Vector2(34, 589), "CURRENT LOCATION" if here_now else "ENGAGE JUMP  [ENTER]", 15, TEXT, 270, HORIZONTAL_ALIGNMENT_CENTER)

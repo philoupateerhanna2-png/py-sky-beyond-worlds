@@ -114,8 +114,14 @@ func _build() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var pulse := 0.5 + 0.5 * sin(_t * 2.6)
+	# on a world with a weak sun the pylon is the light: it throws a pool on the
+	# ground it stands on. Under a strong sun it stays a marker, not a lamp.
+	var dark := 1.0
+	if world != null and world.sun != null:
+		dark = clampf(1.0 - world.sun.light_energy / 1.4, 0.0, 1.0)
 	if _light:
-		_light.light_energy = 1.5 + 1.6 * pulse
+		_light.light_energy = (1.1 + 2.8 * dark) * (0.55 + 0.75 * pulse)
+		_light.omni_range = 12.0 + 9.0 * dark
 	if _shaft:
 		var m: StandardMaterial3D = _shaft.material_override
 		if m:
