@@ -66,6 +66,7 @@ https://creativecommons.org/publicdomain/zero/1.0/
 | amb/ocean_*.flac | shore break and wash | https://opengameart.org/content/beach-ocean-waves | qubodup |
 | amb/wind_amb.ogg | wind bed, 170 s | https://opengameart.org/content/windy-ambient-noise | some-weirdo |
 | ship/engine_*.wav | engine loops | https://opengameart.org/content/racing-car-engine-sound-loops | domasx2 |
+| snow/SnowWalk*.ogg | footfalls in snow | https://opengameart.org/content/walking-on-snow-sound | corerupted, ignasd |
 | creature/monster.*.ogg | creature growls | https://opengameart.org/content/16-monster-growls | starninjas |
 | music/ObservingTheStar.ogg | music bed, 2:14 | https://opengameart.org/content/another-space-background-track | yd |
 | music/Spacearray.ogg | music bed, 1:44 | https://opengameart.org/content/deep-space-array | tozan |

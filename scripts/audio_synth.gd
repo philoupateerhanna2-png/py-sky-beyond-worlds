@@ -11,7 +11,7 @@ const BUS_AMB := "Ambience"
 
 ## name -> loop
 const FILES := {
-	"step_gravel": false, "step_stone": false, "step_wood": false,
+	"step_gravel": false, "step_stone": false, "step_wood": false, "step_snow": false, "step_snow2": false,
 	"step_grass": false, "step_mud": false,
 	"mine_break": false, "pickup_clink": false, "death_fall": false,
 	"land_thump": false, "ui_move": false, "ui_confirm": false,
@@ -39,7 +39,7 @@ const SURFACES := {
 	"volcanic": ["step_gravel", "step_stone", "step_gravel", "step_gravel"],
 	"desert": ["step_gravel", "step_mud", "step_gravel", "step_stone"],
 	"barren": ["step_stone", "step_gravel", "step_stone", "step_mud"],
-	"frozen": ["step_gravel", "step_stone", "step_gravel", "step_gravel"],
+	"frozen": ["step_snow", "step_snow2", "step_snow", "step_stone"],
 	"toxic": ["step_mud", "step_gravel", "step_mud", "step_stone"],
 }
 
