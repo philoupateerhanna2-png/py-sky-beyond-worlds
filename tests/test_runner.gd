@@ -1255,6 +1255,22 @@ func _run() -> void:
 	check(abs(size1 - size0) < 64, "twenty-four autosaves in a row write the same size of save",
 		"%d -> %d bytes" % [size0, size1])
 
+	# ---- the first hunt is real when he is told about it ----------------
+	var before_hunt: int = main2.creatures._hostile_count()
+	main2._on_tutorial_step(5, "Blaster", "LEFT CLICK", "Something is coming. Left click.", 14)
+	var after_hunt: int = main2.creatures._hostile_count()
+	check(after_hunt > before_hunt, "the blaster step puts a hostile animal on the ground",
+		"%d -> %d hostile" % [before_hunt, after_hunt])
+	var nearest: float = 999.0
+	for c in main2.creatures.creatures:
+		if is_instance_valid(c) and c.hostile:
+			nearest = minf(nearest, c.global_position.distance_to(main2.player.global_position))
+	check(nearest < 30.0, "and it arrives close enough to be seen, not across the map",
+		"%.1f m" % nearest)
+	main2._on_tutorial_step(5, "Blaster", "LEFT CLICK", "Something is coming. Left click.", 14)
+	check(main2.creatures._hostile_count() == after_hunt, "reading the step twice does not spawn a second one",
+		"%d" % main2.creatures._hostile_count())
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")

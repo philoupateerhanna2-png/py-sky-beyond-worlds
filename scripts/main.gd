@@ -334,8 +334,22 @@ func start_new_run() -> void:
 		point_at_help()
 
 
+var _first_hunt_sent := false
+
+
 func _on_tutorial_step(index: int, title: String, key: String, body: String, total: int) -> void:
 	hud.show_tutorial(index, title, key, body, total)
+	# The line says "Something is coming." That has to be true when he reads it,
+	# not true only if a stalker happens to wander in on its own, so the first
+	# one is put on the ground in front of him the moment he is told to shoot.
+	if title == "Blaster" and not _first_hunt_sent and creatures != null and player != null and world != null:
+		_first_hunt_sent = true
+		var fwd := -player.camera.global_transform.basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized()
+		var at := player.global_position + fwd * 17.0
+		at.y = world.height_at(at.x, at.z) + 0.2
+		creatures.spawn_hostile_at(at)
 
 
 func _on_tutorial_finished() -> void:
@@ -526,6 +540,23 @@ func capture_view(view: String) -> void:
 	_set_world_active(true)
 	if view == "auto":
 		# leave the launch alone: whatever it decided to show stays on screen
+		return
+	if view == "firsthunt":
+		# the blaster step as he meets it: the line says something is coming, and
+		# the thing that is coming has to be in front of him when he reads it
+		tutorial.index = 5
+		tutorial._step_t = 0.0
+		_on_tutorial_step(5, "Blaster", "LEFT CLICK", "Something is coming. Left click.", tutorial.STEPS.size())
+		if hud != null:
+			hud.set("_toast_time", 0.0)
+		return
+	if view == "title":
+		# the very first thing a stranger sees, before any world: the opening card
+		_set_world_active(false)
+		intro = Intro.new()
+		intro.name = "Intro"
+		add_child(intro)
+		intro.setup(self)
 		return
 	if view == "menu":
 		open_menu()
