@@ -1372,6 +1372,28 @@ func _run() -> void:
 	main2.world.day_t = 9.5 / 24.0 * main2.world.DAY_SECONDS
 	main2.world._tick_day(0.0)
 
+	# ---- the sky has moons in it -------------------------------------
+	check(main2.world.moon_count >= 0 and main2.world.moon_count <= 2,
+		"a world has nought, one or two moons", "%d" % main2.world.moon_count)
+	check(main2.world.moons.size() == main2.world.moon_count,
+		"and every moon it has is in the sky", "%d nodes" % main2.world.moons.size())
+	var earth_moons: int = main2.world.moon_count
+	var again := PlanetParams.create(main2.world.planet.seed_value)
+	var world_moons: int = int(abs(again.seed_value)) % 3
+	if again.biome == "earth":
+		world_moons = 1
+	check(world_moons == earth_moons, "and the count comes from the seed, not the run", "%d" % world_moons)
+	if main2.world.moons.size() > 0:
+		var moon: MeshInstance3D = main2.world.moons[0]
+		var before_pos: Vector3 = moon.global_position
+		var far: float = before_pos.distance_to(main2.player.global_position)
+		check(far > 500.0, "a moon stays far away rather than sitting in the field", "%.0f m" % far)
+		main2.player.global_position = main2.player.global_position + Vector3(40, 0, 0)
+		main2.world._place_moons()
+		check(absf(moon.global_position.distance_to(main2.player.global_position) - far) < 1.0,
+			"and it rides with him, so it never gets closer however far he walks",
+			"%.0f m" % moon.global_position.distance_to(main2.player.global_position))
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")

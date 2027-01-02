@@ -212,7 +212,11 @@ func _draw_map() -> void:
 	# what he will actually find most of, not only what the seed called it: the
 	# biome tilts the mix, so a volcanic world's chart has to say metal even when
 	# the seed rolled carbon
-	var rows := [["RICH IN", String(p.richest_ore()).capitalize()], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
+	var moons: int = int(abs(p.seed_value)) % 3
+	if p.biome == "earth":
+		moons = 1
+	var moon_text := "None" if moons == 0 else ("1" if moons == 1 else "2")
+	var rows := [["RICH IN", String(p.richest_ore()).capitalize()], ["MOONS", moon_text], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
 		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["PRESSURE", "%.1f kPa" % p.pressure_kpa()], ["MIX", p.composition()], ["GRAVITY", "%.1f m/s2" % p.gravity], ["RADIUS", "%d km" % int(p.radius_km())], ["STAR", p.star_class()],
 		["WEATHER", p.weather.capitalize()], ["HAZARD", p.hazard.capitalize()], ["WATER", "Present" if p.has_water else "None"],
 		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")],

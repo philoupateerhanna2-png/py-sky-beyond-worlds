@@ -544,6 +544,16 @@ func capture_view(view: String) -> void:
 	if view == "auto":
 		# leave the launch alone: whatever it decided to show stays on screen
 		return
+	if view == "night":
+		# ten at night, so the moons can be judged where they actually show
+		world.day_t = 22.0 / 24.0 * world.DAY_SECONDS
+		world._tick_day(0.0)
+		world._place_moons()
+		if world.moons.size() > 0 and player != null:
+			var d: Vector3 = world.moons[0].global_position - player.global_position
+			player.yaw = atan2(d.x, d.z)
+			player.pitch = 0.22
+		return
 	if view == "dusk":
 		# late afternoon light on the first world, to judge the day cycle where it
 		# actually changes what he sees rather than at the landing hour
