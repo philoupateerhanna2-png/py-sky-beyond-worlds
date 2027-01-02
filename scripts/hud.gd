@@ -1073,7 +1073,7 @@ func set_planet(p: PlanetParams) -> void:
 	planet_class.text = "%s world" % p.biome.capitalize()
 	planet_temp.text = "Temp: %d C" % p.temperature_c
 	planet_atmo.text = "Atmosphere: %s" % p.atmosphere
-	planet_hazard.text = "Hazard: %s" % p.hazard.capitalize()
+	planet_hazard.text = "Hazard: %s" % p.hazard_text()
 	planet_thumb.texture = SpaceKit.disc(p, 96)
 
 

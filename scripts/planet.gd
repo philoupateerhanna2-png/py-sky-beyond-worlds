@@ -127,6 +127,7 @@ func build(s: int) -> void:
 	rng.seed = int(s)
 	if s == EARTH_SEED:
 		_apply_earth(rng)
+		apply_temperature_hazard()
 		_setup_noise()
 		return
 	biome = BIOMES[int(abs(s)) % BIOMES.size()]
@@ -136,8 +137,35 @@ func build(s: int) -> void:
 	_apply_biome(rng)
 	_apply_jitter(rng)
 	_boost_saturation()
+	apply_temperature_hazard()
 	_setup_noise()
 	landing_level = sea_level + maxf(4.0, height_scale * 0.16)
+
+
+## What the suit actually feels. The temperature on the card is the reason for
+## the hazard, not a decoration next to it: below -20 C the cold starts biting,
+## above 40 C the heat does, and the further past the line the faster it bites.
+## The two anchors are the old hand-set values (a 48 C desert cost 0.7 a second,
+## a 71 C volcanic world 1.2, a -54 C frozen world 0.5), so the numbers he has
+## been playing against do not move, they are just explained now.
+func apply_temperature_hazard() -> void:
+	var t: float = float(temperature_c)
+	if t >= 40.0:
+		hazard = "heat"
+		hazard_damage = snappedf(0.53 + 0.0217 * (t - 40.0), 0.01)
+	elif t <= -20.0:
+		hazard = "cold"
+		hazard_damage = snappedf(0.0147 * (-20.0 - t), 0.01)
+	else:
+		hazard = "none"
+		hazard_damage = 0.0
+
+
+## How the hazard reads on the planet card: the word and what it costs.
+func hazard_text() -> String:
+	if hazard_damage <= 0.0:
+		return "None"
+	return "%s - suit damage %.2f/s" % [hazard.capitalize(), hazard_damage]
 
 
 func _apply_earth(rng: RandomNumberGenerator) -> void:

@@ -1311,6 +1311,43 @@ func _run() -> void:
 	check(same_biome_a.ore_weights() == same_biome_b.ore_weights(),
 		"the same world always gives the same mix")
 
+	# ---- the temperature on the card is the reason for the hazard --------
+	var desert := PlanetParams.create(PlanetParams.EARTH_SEED)
+	desert.biome = "desert"
+	desert.temperature_c = 48
+	desert.apply_temperature_hazard()
+	var volcanic := PlanetParams.create(PlanetParams.EARTH_SEED)
+	volcanic.biome = "volcanic"
+	volcanic.temperature_c = 71
+	volcanic.apply_temperature_hazard()
+	var frozen := PlanetParams.create(PlanetParams.EARTH_SEED)
+	frozen.biome = "frozen"
+	frozen.temperature_c = -54
+	frozen.apply_temperature_hazard()
+	var mild := PlanetParams.create(PlanetParams.EARTH_SEED)
+	mild.temperature_c = 18
+	mild.apply_temperature_hazard()
+	check(desert.hazard == "heat" and absf(desert.hazard_damage - 0.7) < 0.03,
+		"a 48 C world burns at the rate he already knew", "%.2f" % desert.hazard_damage)
+	check(volcanic.hazard == "heat" and absf(volcanic.hazard_damage - 1.2) < 0.03,
+		"a 71 C world burns faster than the desert", "%.2f" % volcanic.hazard_damage)
+	check(frozen.hazard == "cold" and absf(frozen.hazard_damage - 0.5) < 0.03,
+		"a -54 C world freezes at the rate he already knew", "%.2f" % frozen.hazard_damage)
+	check(mild.hazard == "none" and mild.hazard_damage == 0.0, "an 18 C world costs nothing",
+		mild.hazard_text())
+	var hot := PlanetParams.create(PlanetParams.EARTH_SEED)
+	hot.temperature_c = 95
+	hot.apply_temperature_hazard()
+	check(hot.hazard_damage > volcanic.hazard_damage, "and a hotter world burns faster still",
+		"%.2f against %.2f" % [hot.hazard_damage, volcanic.hazard_damage])
+	var cool := PlanetParams.create(PlanetParams.EARTH_SEED)
+	cool.temperature_c = -21
+	cool.apply_temperature_hazard()
+	check(cool.hazard == "cold" and cool.hazard_damage < 0.05,
+		"just past the cold line it is a warning, not a wound", "%.2f" % cool.hazard_damage)
+	check(PlanetParams.create(PlanetParams.EARTH_SEED).hazard_damage == 0.0,
+		"and Earth itself is still a place he can stand", PlanetParams.create(PlanetParams.EARTH_SEED).hazard_text())
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")

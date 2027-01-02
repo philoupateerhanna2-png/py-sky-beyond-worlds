@@ -544,6 +544,11 @@ func capture_view(view: String) -> void:
 	if view == "auto":
 		# leave the launch alone: whatever it decided to show stays on screen
 		return
+	if view == "hotworld":
+		# a volcanic world, so the planet card can be judged where the hazard
+		# actually bites instead of on Earth where it says None
+		rebuild_world(1004)
+		return
 	if view == "firsthunt":
 		# the blaster step as he meets it: the line says something is coming, and
 		# the thing that is coming has to be in front of him when he reads it
