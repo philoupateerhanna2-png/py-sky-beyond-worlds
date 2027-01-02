@@ -1271,6 +1271,14 @@ func _run() -> void:
 	check(main2.creatures._hostile_count() == after_hunt, "reading the step twice does not spawn a second one",
 		"%d" % main2.creatures._hostile_count())
 
+	# ---- the toast never lands on the teaching line ---------------------
+	var toast_bottom: float = main2.hud.toast_label.position.y + main2.hud.toast_label.size.y
+	check(toast_bottom < main2.hud.cue_key.position.y,
+		"a toast sits above the teaching key instead of printing through it",
+		"toast bottom %.0f, key top %.0f" % [toast_bottom, main2.hud.cue_key.position.y])
+	check(toast_bottom < main2.hud.cue_text.position.y, "and above the teaching line too",
+		"toast bottom %.0f, line top %.0f" % [toast_bottom, main2.hud.cue_text.position.y])
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")

@@ -327,7 +327,10 @@ func start_new_run() -> void:
 		var out: Vector3 = player.global_position - ship.global_position
 		if Vector2(out.x, out.z).length() > 0.5:
 			player.face(out)
-	hud.toast("Earth - first footing")
+	# No "Earth - first footing" toast here: the planet card already names the
+	# world and the mission card already names the mission, and the toast landed
+	# in the same band as the first guide line, so the first thing a stranger saw
+	# was two sentences printed over each other.
 	if teaching_on():
 		tutorial.begin(self)
 	else:
@@ -549,6 +552,8 @@ func capture_view(view: String) -> void:
 		_on_tutorial_step(5, "Blaster", "LEFT CLICK", "Something is coming. Left click.", tutorial.STEPS.size())
 		if hud != null:
 			hud.set("_toast_time", 0.0)
+			hud.set("_banner_t", 0.0)
+			hud.banner_label.modulate.a = 0.0
 		return
 	if view == "title":
 		# the very first thing a stranger sees, before any world: the opening card

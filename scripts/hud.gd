@@ -133,7 +133,11 @@ func _ready() -> void:
 	_build_panels()
 
 	toast_label = _label("", 17, Color(0.75, 0.95, 1.0))
-	toast_label.position = Vector2(0, 462)
+	# The toast used to sit at 462, which is inside the teaching band: the opening
+	# toast "Earth - first footing" landed straight through the first guide line,
+	# so two sentences were printed over each other on the very first screen. It
+	# now sits above the guide, clear of the key and the line at 482 and 508.
+	toast_label.position = Vector2(0, 430)
 	toast_label.size = Vector2(1280, 24)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.modulate.a = 0.0
