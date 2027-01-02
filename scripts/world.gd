@@ -52,6 +52,7 @@ func setup(p_seed: int, p_quality: int) -> void:
 	terrain_mat.set_shader_parameter("patch_amount", 0.55)
 	_build_materials()
 	_build_environment()
+	day_t = START_HOUR / 24.0 * DAY_SECONDS
 	_build_sun()
 	_build_water()
 	_build_weather()
@@ -266,6 +267,72 @@ func _build_environment() -> void:
 	add_child(world_env)
 
 
+## A world turns. The sun starts exactly where it has always started, so the
+## light he lands in is unchanged, and then it moves: morning to noon to dusk and
+## a short night, one full day in DAY_SECONDS of real time. Night is never pitch
+## black - the suit lamp and a cool fill keep the ground readable.
+const DAY_SECONDS := 1200.0
+const START_HOUR := 9.5
+var day_t := 0.0
+
+
+func day_hours() -> float:
+	return fposmod(day_t / DAY_SECONDS * 24.0, 24.0)
+
+
+func time_text() -> String:
+	var h := day_hours()
+	return "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0)]
+
+
+func day_phase() -> String:
+	var h := day_hours()
+	if h < 5.0 or h >= 20.0:
+		return "Night"
+	if h < 7.5:
+		return "Dawn"
+	if h < 17.0:
+		return "Day"
+	return "Dusk"
+
+
+## One line for the planet card: the clock and what the light is doing.
+func day_text() -> String:
+	return "%s  %s" % [time_text(), day_phase()]
+
+
+func _tick_day(delta: float) -> void:
+	if sun == null or planet == null:
+		return
+	day_t = fposmod(day_t + delta, DAY_SECONDS)
+	var h := day_hours()
+	# the sun is up from 05:30 to 18:50, which gives a real dusk window instead
+	# of dropping from afternoon straight to dark at six
+	var lift := sin(PI * clampf((h - 5.5) / 13.0, 0.0, 1.0))
+	var anchor := sin(PI * clampf((START_HOUR - 5.5) / 13.0, 0.0, 1.0))
+	var k := lift / maxf(anchor, 0.001)
+	var night := h < 5.5 or h >= 18.8
+	var elev: float = planet.sun_elevation * k
+	if night:
+		elev = -14.0
+	sun.rotation_degrees = Vector3(-elev, planet.sun_azimuth, 0.0)
+	var l := clampf(lift, 0.0, 1.0)
+	if night:
+		sun.light_color = planet.sun_color.lerp(Color(0.55, 0.68, 1.0), 0.7)
+		sun.light_energy = planet.sun_energy * 0.22
+	else:
+		# the low sun is warmer than the noon sun, which is what sells a long
+		# afternoon without touching any of the art
+		sun.light_color = planet.sun_color.lerp(Color(1.0, 0.66, 0.42), clampf(1.0 - l, 0.0, 1.0) * 0.5)
+		sun.light_energy = planet.sun_energy * 1.55 * (0.45 + 0.55 * l)
+	if sky_mat != null:
+		var warm: Color = planet.sky_horizon.lerp(Color(1.0, 0.58, 0.34), clampf(1.0 - l * 1.5, 0.0, 1.0) * 0.75)
+		if night:
+			warm = warm.lerp(Color(0.02, 0.03, 0.07), 0.82)
+		sky_mat.set_shader_parameter("sky_horizon", warm)
+		sky_mat.set_shader_parameter("sky_top", planet.sky_top.lerp(Color(0.01, 0.02, 0.05), 0.78) if night else planet.sky_top)
+
+
 func _build_sun() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -468,6 +535,7 @@ func rebuild(p_seed: int, p_quality: int) -> void:
 func _process(_delta: float) -> void:
 	if player == null or planet == null:
 		return
+	_tick_day(_delta)
 	if weather != null and weather.visible:
 		weather.global_position = player.global_position + Vector3(0, 8, 0)
 	var pc := _coord_of(player.global_position)

@@ -1348,6 +1348,30 @@ func _run() -> void:
 	check(PlanetParams.create(PlanetParams.EARTH_SEED).hazard_damage == 0.0,
 		"and Earth itself is still a place he can stand", PlanetParams.create(PlanetParams.EARTH_SEED).hazard_text())
 
+	# ---- a world turns -----------------------------------------------
+	check(absf(main2.world.day_hours() - 9.5) < 0.3, "a world starts in the morning light he knows",
+		main2.world.day_text())
+	check(main2.world.day_phase() == "Day", "and the card says so", main2.world.day_phase())
+	var start_t: float = main2.world.day_t
+	main2.world._tick_day(60.0)
+	check(main2.world.day_t > start_t, "the clock moves with time", "%.1f -> %.1f" % [start_t, main2.world.day_t])
+	main2.world.day_t = 12.0 / 24.0 * main2.world.DAY_SECONDS
+	main2.world._tick_day(0.0)
+	var noon_energy: float = main2.world.sun.light_energy
+	main2.world.day_t = 18.5 / 24.0 * main2.world.DAY_SECONDS
+	main2.world._tick_day(0.0)
+	var dusk_energy: float = main2.world.sun.light_energy
+	check(dusk_energy < noon_energy, "the light drops as the day goes", "%.2f at noon, %.2f at dusk" % [noon_energy, dusk_energy])
+	check(main2.world.day_phase() == "Dusk", "and the card calls it dusk", main2.world.day_phase())
+	main2.world.day_t = 1.0 / 24.0 * main2.world.DAY_SECONDS
+	main2.world._tick_day(0.0)
+	check(main2.world.day_phase() == "Night", "and night at one in the morning", main2.world.day_phase())
+	check(main2.world.sun.light_energy > 0.05, "night is dim rather than black, so the ground still reads",
+		"%.2f" % main2.world.sun.light_energy)
+	check(main2.world.time_text() == "01:00", "the clock reads the hour he is standing in", main2.world.time_text())
+	main2.world.day_t = 9.5 / 24.0 * main2.world.DAY_SECONDS
+	main2.world._tick_day(0.0)
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")

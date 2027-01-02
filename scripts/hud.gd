@@ -39,6 +39,7 @@ var planet_class: Label
 var planet_temp: Label
 var planet_atmo: Label
 var planet_hazard: Label
+var planet_time: Label
 var explore_fill: Panel
 var explore_label: Label
 var hotbar: HBoxContainer
@@ -394,6 +395,12 @@ func _build_planet_card() -> void:
 	row_cloud.add_child(HudArt.make("cloud", Color(0.45, 0.85, 1.0), Vector2(13, 13)))
 	row_cloud.add_child(planet_atmo)
 	vb.add_child(row_cloud)
+	planet_time = _label("Local time", 11, Color(0.72, 0.82, 0.92))
+	var row_clock := HBoxContainer.new()
+	row_clock.add_theme_constant_override("separation", 7)
+	row_clock.add_child(HudArt.make("diamond", Color(0.72, 0.86, 1.0), Vector2(11, 11)))
+	row_clock.add_child(planet_time)
+	vb.add_child(row_clock)
 	planet_hazard = _label("Hazard: Low", 11, Color(0.85, 0.75, 0.45))
 	var row_warning := HBoxContainer.new()
 	row_warning.add_theme_constant_override("separation", 7)

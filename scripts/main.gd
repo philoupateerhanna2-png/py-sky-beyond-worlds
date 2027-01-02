@@ -544,6 +544,12 @@ func capture_view(view: String) -> void:
 	if view == "auto":
 		# leave the launch alone: whatever it decided to show stays on screen
 		return
+	if view == "dusk":
+		# late afternoon light on the first world, to judge the day cycle where it
+		# actually changes what he sees rather than at the landing hour
+		world.day_t = 18.2 / 24.0 * world.DAY_SECONDS
+		world._tick_day(0.0)
+		return
 	if view == "hotworld":
 		# a volcanic world, so the planet card can be judged where the hazard
 		# actually bites instead of on Earth where it says None
@@ -1391,8 +1397,26 @@ func _publish_probe() -> void:
 	jb.eval("document.title = '%s'" % line)
 
 
+var _clock_t := 0.0
+var _clock_text := ""
+
+
+## The planet card carries the world's clock, refreshed once a second rather
+## than every frame: the label only changes when the minute does.
+func _tick_clock(delta: float) -> void:
+	_clock_t += delta
+	if _clock_t < 1.0 or world == null or hud == null or hud.planet_time == null:
+		return
+	_clock_t = 0.0
+	var line: String = world.day_text()
+	if line != _clock_text:
+		_clock_text = line
+		hud.planet_time.text = line
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_tick_clock(delta)
 	if player == null or world == null:
 		return
 	if space != null:
