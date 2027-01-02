@@ -209,7 +209,10 @@ func _draw_map() -> void:
 	_text(Vector2(50, 351), "%s world" % p.biome.capitalize(), 12, CYAN)
 	var walked_here: bool = visited.has(str(int(destinations[selected]["seed"]))) or int(destinations[selected]["seed"]) == current_seed
 	var charted: bool = selected < chart_range
-	var rows := [["RICH IN", String(p.rich_in).capitalize()], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
+	# what he will actually find most of, not only what the seed called it: the
+	# biome tilts the mix, so a volcanic world's chart has to say metal even when
+	# the seed rolled carbon
+	var rows := [["RICH IN", String(p.richest_ore()).capitalize()], ["PREDATORS", "Present" if p.threat() > 0.0 else "None"],
 		["TEMPERATURE", "%d C" % p.temperature_c], ["ATMOSPHERE", p.atmosphere], ["PRESSURE", "%.1f kPa" % p.pressure_kpa()], ["MIX", p.composition()], ["GRAVITY", "%.1f m/s2" % p.gravity], ["RADIUS", "%d km" % int(p.radius_km())], ["STAR", p.star_class()],
 		["WEATHER", p.weather.capitalize()], ["HAZARD", p.hazard.capitalize()], ["WATER", "Present" if p.has_water else "None"],
 		["FLORA", "Dense" if p.flora_density > 1.0 else ("Sparse" if p.flora_density > 0.2 else "Trace")],

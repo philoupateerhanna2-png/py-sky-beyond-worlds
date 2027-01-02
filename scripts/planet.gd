@@ -183,6 +183,63 @@ func _make_name(rng: RandomNumberGenerator) -> String:
 	return n
 
 
+## What the ground gives up on this world, as shares that sum to one. The seed
+## picks which ore the world is rich in; the biome tilts the rest, so a frozen
+## world is not a volcanic one with a different colour - what he can mine on a
+## world is part of what the world is. No ore ever drops below 6 percent, so
+## every world still gives him all three.
+func ore_weights() -> Dictionary:
+	var w := {"ferrite": 0.42, "carbon": 0.32, "sodium": 0.26}
+	match rich_in:
+		"ferrite":
+			w["ferrite"] += 0.18
+			w["carbon"] -= 0.09
+		"carbon":
+			w["carbon"] += 0.18
+			w["ferrite"] -= 0.09
+		"sodium":
+			w["ferrite"] -= 0.09
+			w["carbon"] -= 0.09
+	# the biome is the bigger pull, so what a world is shows in what he mines:
+	# frozen ground gives crystal, volcanic ground gives metal, ocean ground gives
+	# organics, and the seed's rich ore decides what comes second
+	match biome:
+		"volcanic":
+			w["ferrite"] += 0.20
+			w["carbon"] -= 0.12
+		"frozen":
+			w["sodium"] += 0.20
+			w["carbon"] -= 0.12
+		"oceanic":
+			w["carbon"] += 0.20
+			w["sodium"] -= 0.12
+		"verdant", "earth":
+			w["carbon"] += 0.16
+			w["sodium"] -= 0.10
+		"desert", "barren":
+			w["sodium"] += 0.16
+			w["carbon"] -= 0.10
+		"toxic":
+			w["sodium"] += 0.14
+			w["ferrite"] -= 0.08
+	for k in w.keys():
+		w[k] = maxf(0.06, float(w[k]))
+	var total: float = float(w["ferrite"]) + float(w["carbon"]) + float(w["sodium"])
+	for k in w.keys():
+		w[k] = float(w[k]) / total
+	return w
+
+
+## The ore this world gives most of, for the chart to say out loud.
+func richest_ore() -> String:
+	var w := ore_weights()
+	var best := "ferrite"
+	for k in w.keys():
+		if float(w[k]) > float(w[best]):
+			best = String(k)
+	return best
+
+
 func _apply_biome(rng: RandomNumberGenerator) -> void:
 	match biome:
 		"verdant":

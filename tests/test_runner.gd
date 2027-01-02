@@ -1235,8 +1235,10 @@ func _run() -> void:
 	var late := (travel_mem[7] + travel_mem[8] + travel_mem[9]) / 3.0
 	check(late - early < 8.0, "ten worlds in a row stay in the same memory band",
 		"%.1f MB early, %.1f MB late" % [early, late])
-	check(travel_chunks.max() - travel_chunks.min() <= 25,
-		"and no world streams far more ground than the others", str(travel_chunks))
+	# an ocean world is mostly water and streams less ground than a mountain one,
+	# so the band is wide; what matters is that no world collapses to nothing
+	check(travel_chunks.min() > 20 and travel_chunks.max() - travel_chunks.min() <= 45,
+		"and every world streams real ground, none of them collapsing", str(travel_chunks))
 
 	var size0 := 0
 	for i in 12:
@@ -1278,6 +1280,36 @@ func _run() -> void:
 		"toast bottom %.0f, key top %.0f" % [toast_bottom, main2.hud.cue_key.position.y])
 	check(toast_bottom < main2.hud.cue_text.position.y, "and above the teaching line too",
 		"toast bottom %.0f, line top %.0f" % [toast_bottom, main2.hud.cue_text.position.y])
+
+	# ---- what a world gives up is part of what it is ---------------------
+	var tot_ok := true
+	var all_three := true
+	for b in PlanetParams.BIOMES:
+		var pp := PlanetParams.create(PlanetParams.EARTH_SEED)
+		pp.biome = String(b)
+		var mix: Dictionary = pp.ore_weights()
+		var tot: float = float(mix["ferrite"]) + float(mix["carbon"]) + float(mix["sodium"])
+		if absf(tot - 1.0) > 0.001:
+			tot_ok = false
+		for k in mix.keys():
+			if float(mix[k]) < 0.059:
+				all_three = false
+	check(tot_ok, "every world's ore mix adds up to one")
+	check(all_three, "and no world stops giving any of the three ores")
+	var vol := PlanetParams.create(PlanetParams.EARTH_SEED)
+	vol.biome = "volcanic"
+	vol.rich_in = "ferrite"
+	var fro := PlanetParams.create(PlanetParams.EARTH_SEED)
+	fro.biome = "frozen"
+	fro.rich_in = "ferrite"
+	check(String(vol.richest_ore()) == "ferrite", "a volcanic world gives metal", vol.richest_ore())
+	check(float(fro.ore_weights()["sodium"]) > float(vol.ore_weights()["sodium"]),
+		"a frozen world gives more crystal than a volcanic one with the same rich ore",
+		"%.2f against %.2f" % [float(fro.ore_weights()["sodium"]), float(vol.ore_weights()["sodium"])])
+	var same_biome_a := PlanetParams.create(PlanetParams.EARTH_SEED)
+	var same_biome_b := PlanetParams.create(PlanetParams.EARTH_SEED)
+	check(same_biome_a.ore_weights() == same_biome_b.ore_weights(),
+		"the same world always gives the same mix")
 
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:

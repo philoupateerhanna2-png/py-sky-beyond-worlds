@@ -146,20 +146,12 @@ func _spawn_deposits(mined: Dictionary) -> void:
 		if planet.has_water and h < planet.sea_level + 0.8:
 			continue
 		var roll := rng.randf()
-		# every world carries all three; the one it is rich in comes up more
-		# often, so the chart's "rich in" is a fact he can feel on the ground
-		var ferrite_share := 0.42
-		var carbon_share := 0.32
-		match planet.rich_in:
-			"ferrite":
-				ferrite_share += 0.18
-				carbon_share -= 0.09
-			"carbon":
-				carbon_share += 0.18
-				ferrite_share -= 0.09
-			"sodium":
-				ferrite_share -= 0.09
-				carbon_share -= 0.09
+		# every world carries all three; the world's rich ore and its biome decide
+		# which comes up more often, so "rich in" and the biome on the chart are
+		# facts he can feel on the ground
+		var mix := planet.ore_weights()
+		var ferrite_share: float = float(mix["ferrite"])
+		var carbon_share: float = float(mix["carbon"])
 		var kind := "ferrite"
 		if roll < ferrite_share:
 			kind = "ferrite"
