@@ -545,14 +545,11 @@ func capture_view(view: String) -> void:
 		# leave the launch alone: whatever it decided to show stays on screen
 		return
 	if view == "night":
-		# ten at night, so the moons can be judged where they actually show
+		# ten at night, held facing the first moon where the seed put it, so the
+		# frame shows the moon in the sky at a real bearing rather than a forced one
 		world.day_t = 22.0 / 24.0 * world.DAY_SECONDS
 		world._tick_day(0.0)
-		world._place_moons()
-		if world.moons.size() > 0 and player != null:
-			var d: Vector3 = world.moons[0].global_position - player.global_position
-			player.yaw = atan2(d.x, d.z)
-			player.pitch = 0.22
+		_look_at_moon = world.moon_dirs.size() > 0
 		return
 	if view == "dusk":
 		# late afternoon light on the first world, to judge the day cycle where it
@@ -1424,9 +1421,47 @@ func _tick_clock(delta: float) -> void:
 		hud.planet_time.text = line
 
 
+var _moons_wired := false
+var _look_at_moon := false
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_tick_clock(delta)
+	if _look_at_moon and world != null and player != null and world.moon_dirs.size() > 0:
+		# the rig sits out along the player's facing and looks back past him, so
+		# the sky the camera sees is behind that facing; settle the aim onto the
+		# moon with a few steps of hill climbing on the real camera
+		var md: Vector3 = world.moon_dirs[0]
+		for _k in 24:
+			player._update_camera(0.5)
+			var f0: float = (-player.camera.global_transform.basis.z).dot(md)
+			var y0: float = player.yaw
+			var p0: float = player.pitch
+			player.yaw = y0 + 0.04
+			player._update_camera(0.5)
+			var fy: float = (-player.camera.global_transform.basis.z).dot(md)
+			player.yaw = y0
+			player.pitch = clampf(p0 + 0.04, -1.2, 1.2)
+			player._update_camera(0.5)
+			var fp: float = (-player.camera.global_transform.basis.z).dot(md)
+			player.yaw = y0 + (fy - f0) / 0.04 * 0.12
+			player.pitch = clampf(p0 + (fp - f0) / 0.04 * 0.12, -1.2, 1.2)
+		# then lift the aim so the moon clears his head in the frame
+		var want_y := 210.0
+		for _k in 6:
+			player._update_camera(0.5)
+			var y0: float = player.camera.unproject_position(player.camera.global_position + md * 1000.0).y
+			player.pitch = clampf(player.pitch + 0.02, -1.2, 1.2)
+			player._update_camera(0.5)
+			var y1: float = player.camera.unproject_position(player.camera.global_position + md * 1000.0).y
+			var slope: float = (y1 - y0) / 0.02
+			if absf(slope) < 1.0:
+				break
+			player.pitch = clampf(player.pitch + (want_y - y0) / slope, -1.2, 1.2)
+	if not _moons_wired and world != null and hud != null and hud.moon_layer != null:
+		hud.moon_layer.setup(player, world)
+		_moons_wired = true
 	if player == null or world == null:
 		return
 	if space != null:

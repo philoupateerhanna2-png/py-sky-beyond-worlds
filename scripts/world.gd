@@ -334,51 +334,29 @@ func _tick_day(delta: float) -> void:
 		sky_mat.set_shader_parameter("sky_top", planet.sky_top.lerp(Color(0.01, 0.02, 0.05), 0.78) if night else planet.sky_top)
 
 
-## How many moons this world has, from its seed. Nothing is added to the game
-## by it except the sky: they are the same sphere the ship and the suit are
-## built from, lit by the same sun, so they show a real phase for free.
+## How many moons this world has, from its seed, and where they hang. They are
+## drawn by the sky shader rather than as spheres in the world: a sphere a
+## kilometre out sits inside the atmosphere and the fog eats it, which is exactly
+## what happened when I built them as geometry.
 var moon_count := 0
-var moons: Array[MeshInstance3D] = []
+var moon_dirs: Array[Vector3] = []
 
 
 func _build_moons() -> void:
 	moon_count = int(abs(planet.seed_value)) % 3
-	if planet != null and planet.biome == "earth":
+	if planet.biome == "earth":
 		moon_count = 1
+	moon_dirs.clear()
 	for i in moon_count:
-		var m := MeshInstance3D.new()
-		m.name = "Moon%d" % i
-		var sphere := SphereMesh.new()
-		sphere.radius = 34.0 if i == 0 else 22.0
-		sphere.height = 68.0 if i == 0 else 44.0
-		sphere.radial_segments = 24
-		sphere.rings = 12
-		m.mesh = sphere
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.84, 0.86, 0.90) if i == 0 else Color(0.78, 0.80, 0.86)
-		mat.roughness = 1.0
-		mat.metallic = 0.0
-		# a moon is lit by the same sun, so at night it would show its dark side
-		# and vanish; a little of its own light keeps it reading as the moon does
-		mat.emission_enabled = true
-		mat.emission = Color(0.62, 0.68, 0.82)
-		mat.emission_energy_multiplier = 0.55
-		m.material_override = mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(m)
-		moons.append(m)
-
-
-## A moon is not a place he can fly to: it sits at a fixed angle in the sky and
-## rides with him, so it never gets closer however far he walks.
-func _place_moons() -> void:
-	if moons.is_empty() or player == null or planet == null:
-		return
-	for i in moons.size():
 		var az := deg_to_rad(planet.sun_azimuth + 180.0 + float(i) * 46.0)
-		var el := deg_to_rad(28.0 + float(i) * 11.0)
-		var dir := Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el))
-		moons[i].global_position = player.global_position + dir * 1100.0
+		var el := deg_to_rad(26.0 + float(i) * 13.0)
+		moon_dirs.append(Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el)).normalized())
+	# the drawing itself is the HUD's MoonLayer: the sky shader is baked once at
+	# world build, so anything put in it never moves or updates
+
+
+func moons_dirs_ok() -> bool:
+	return moon_dirs.size() > 0
 
 
 func _build_sun() -> void:
@@ -584,7 +562,6 @@ func _process(_delta: float) -> void:
 	if player == null or planet == null:
 		return
 	_tick_day(_delta)
-	_place_moons()
 	if weather != null and weather.visible:
 		weather.global_position = player.global_position + Vector3(0, 8, 0)
 	var pc := _coord_of(player.global_position)

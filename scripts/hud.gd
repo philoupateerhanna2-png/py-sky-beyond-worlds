@@ -40,6 +40,7 @@ var planet_temp: Label
 var planet_atmo: Label
 var planet_hazard: Label
 var planet_time: Label
+var moon_layer: MoonLayer
 var explore_fill: Panel
 var explore_label: Label
 var hotbar: HBoxContainer
@@ -150,6 +151,9 @@ func _ready() -> void:
 	debug_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	debug_label.visible = false
 	root.add_child(debug_label)
+	moon_layer = MoonLayer.new()
+	moon_layer.name = "Moons"
+	root.add_child(moon_layer)
 
 
 func _label(text: String, size: int, color: Color) -> Label:
