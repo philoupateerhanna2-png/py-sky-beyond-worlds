@@ -1134,6 +1134,58 @@ func _run() -> void:
 	check(not main2.hud.is_open("craft"), "the fabricator stays shut while he is dead")
 	main2.player._dead = false
 
+	# ---- jumping: a buffered press and the jets -------------------------
+	main2.player._jump_buffer = 0.1
+	main2.player._coyote = 0.1
+	main2.player._jet_since_press = false
+	check(main2.player.buffered_jump_ready(), "a press made just before landing still jumps")
+	main2.player._jet_since_press = true
+	check(not main2.player.buffered_jump_ready(),
+		"but a press he used the jets for does not bounce him back up on touchdown")
+	main2.player._jump_buffer = 0.0
+	main2.player._jet_since_press = false
+	check(not main2.player.buffered_jump_ready(), "a spent buffer does not jump at all")
+
+	# ---- the chart, opened from inside the chart ------------------------
+	# driven straight at the handler: the key pipeline is asynchronous in a
+	# headless run, and what is being checked here is what the handler does
+	var m_key := InputEventKey.new()
+	m_key.keycode = KEY_M
+	m_key.pressed = true
+	main2.open_map()
+	await _frames(2)
+	check(main2.star_map.visible, "M opens the chart")
+	main2._unhandled_input(m_key)
+	check(not main2.star_map.visible, "M inside the chart closes it instead of rebuilding it")
+	main2._unhandled_input(m_key)
+	check(main2.star_map.visible, "and the next M opens it again")
+	var esc_key := InputEventKey.new()
+	esc_key.keycode = KEY_ESCAPE
+	esc_key.pressed = true
+	main2._unhandled_input(esc_key)
+	check(not main2.star_map.visible, "Escape closes the chart too, and does not open the pause menu under it")
+	check(main2.pause_menu == null, "the pause menu stays shut while the chart is the thing on screen")
+	main2.close_screens()
+	await _frames(2)
+
+	# ---- saving during a landing ---------------------------------------
+	main2.ship.board(main2.player, main2.audio)
+	await _phys(4)
+	main2.ship.global_position = main2.player.global_position + Vector3(0, 45, 0)
+	check(main2.ship.request_land(), "a landing can be started from the air")
+	await _phys(6)
+	check(main2.ship._landing, "the ship is partway down when the save is taken")
+	main2.saves.save_game(main2)
+	check(main2.saves.load_game(main2), "a save taken mid-descent still loads")
+	await _phys(6)
+	var gy: float = main2.world.height_at(main2.ship.global_position.x, main2.ship.global_position.z)
+	check(not main2.ship.flying, "the ship comes back parked, not flying")
+	check(not main2.ship._landing, "and not still halfway down a landing from the old world")
+	check(absf(main2.ship.global_position.y - gy) < 6.0, "the hull stands on the ground",
+		"y %.1f ground %.1f" % [main2.ship.global_position.y, gy])
+	check(not main2.player.in_ship, "and the pilot is on his feet, not strapped into a parked ship")
+	check(main2.player.visual.visible, "his suit is visible again after the reload")
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")

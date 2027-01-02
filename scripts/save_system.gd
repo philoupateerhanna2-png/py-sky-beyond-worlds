@@ -129,7 +129,17 @@ func load_game(main) -> bool:
 	if sp is Array and sp.size() == 3 and main.ship != null and is_instance_valid(main.ship):
 		main.ship.global_position = Vector3(float(sp[0]), float(sp[1]), float(sp[2]))
 		main.ship.rotation.y = float(data.get("ship_yaw", main.ship.rotation.y))
-		main.ship.place_on_ground()
+		# the save can be written mid-flight or halfway down a landing, so the
+		# hull comes back parked and the pilot on his feet rather than carrying
+		# a half-finished descent into a world that has just been rebuilt
+		main.ship.settle_after_load()
+	# a reload always puts him on his feet: whatever he was sitting in when the
+	# save was written, the game comes back with him standing in the world
+	if main.player != null:
+		main.player.in_ship = false
+		if main.player.visual:
+			main.player.visual.visible = true
+		main.player.look_enabled = true
 	var bp = data.get("beacon_at", null)
 	if bp is Array and bp.size() == 3 and main.missions.beacon_built and not main.missions.beacon_reached:
 		main._place_beacon(Vector3(float(bp[0]), float(bp[1]), float(bp[2])), false)

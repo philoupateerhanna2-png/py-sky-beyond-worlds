@@ -1518,7 +1518,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle("craft")
 		KEY_M:
 			if cockpit == null:
-				open_map()
+				# one key, one action: M closes the chart it opened instead of
+				# rebuilding it under him and losing the planet he had picked
+				if star_map.visible:
+					close_screens()
+				else:
+					open_map()
+				get_viewport().set_input_as_handled()
 		KEY_P:
 			_toggle("settings")
 		KEY_H:
@@ -1540,8 +1546,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.toast("Too high to land - descend first")
 			elif _near_ship():
 				board_ship()
+			elif star_map.visible:
+				close_screens()
+				get_viewport().set_input_as_handled()
 			else:
 				open_map()
+				get_viewport().set_input_as_handled()
 		KEY_O:
 			if objectives != null and objectives.visible:
 				close_objectives()
@@ -1552,6 +1562,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			if cockpit != null:
 				pass
+			elif star_map.visible:
+				# the chart is the outermost screen he can be looking at, so it is
+				# the first thing Escape closes, whatever is flagged open behind it
+				close_screens()
 			elif objectives != null and objectives.visible:
 				close_objectives()
 			elif hud.any_panel_open():

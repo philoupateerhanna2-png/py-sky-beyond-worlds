@@ -104,8 +104,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ENTER, KEY_SPACE:
 			if int(destinations[selected]["seed"]) != current_seed:
 				jump_requested.emit(selected)
-		KEY_ESCAPE, KEY_M:
-			closed.emit()
+		# closing is the game's business, not the chart's: main owns M and Escape
+		# so one press cannot be read twice and reopen what it just closed
 		_:
 			return
 	get_viewport().set_input_as_handled()

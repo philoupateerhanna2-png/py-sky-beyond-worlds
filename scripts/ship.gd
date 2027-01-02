@@ -299,6 +299,34 @@ func request_land() -> bool:
 	return true
 
 
+## A reload lands him back in the world with the ship parked: whatever beat the
+## ship was in when the game was written down - climbing, flying, halfway down a
+## landing - is over. Without this the hull kept descending toward a goal from
+## the old world and the pilot stayed strapped in on the ground.
+func settle_after_load() -> void:
+	flying = false
+	_landing = false
+	_cine = ""
+	_cine_t = 0.0
+	velocity = Vector3.ZERO
+	_flight_roll = 0.0
+	_engine_on = false
+	_spool = 1.0
+	rotation.x = 0.0
+	rotation.z = 0.0
+	if _cam != null and is_instance_valid(_cam):
+		_cam.current = false
+	if _pilot != null and is_instance_valid(_pilot):
+		_pilot.in_ship = false
+		if _pilot.visual:
+			_pilot.visual.visible = true
+		_pilot.velocity = Vector3.ZERO
+	_pilot = null
+	if _audio:
+		_audio.set_engine(false)
+	place_on_ground()
+
+
 func _land_step(delta: float) -> void:
 	_land_t += delta
 	var k := clampf(_land_t / LAND_TIME, 0.0, 1.0)

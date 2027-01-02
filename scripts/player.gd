@@ -78,6 +78,7 @@ var _jump_t := 0.0
 var fov_punch := 0.0
 var _coyote := 0.0
 var _jump_buffer := 0.0
+var _jet_since_press := false
 var _land_amt := 0.0
 var _lead := 0.0
 var _yaw_last := 0.0
@@ -301,12 +302,13 @@ func _physics_process(delta: float) -> void:
 	# a ledge still allows a jump for a moment afterwards
 	if jump_pressed:
 		_jump_buffer = 0.13
+		_jet_since_press = false
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 	if is_on_floor():
 		_coyote = 0.11
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
-	if _jump_buffer > 0.0 and _coyote > 0.0:
+	if buffered_jump_ready():
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		velocity.y = JUMP_VELOCITY
@@ -320,6 +322,7 @@ func _physics_process(delta: float) -> void:
 		fuel = max(0.0, fuel - JET_BURN * delta)
 		jet_active = true
 		has_jetted = true
+		_jet_since_press = true
 		fuel_changed.emit(fuel, max_fuel)
 	elif is_on_floor() and fuel < max_fuel:
 		fuel = min(max_fuel, fuel + JET_REFILL * delta)
@@ -340,6 +343,13 @@ func _physics_process(delta: float) -> void:
 	_animate(delta, running)
 	_apply_hazard(delta)
 	_vitals(delta)
+
+
+## A press still waiting in the buffer fires as a jump when the feet touch
+## down - unless he was on the jets in between. Holding the thrusters to set
+## down softly must not bounce him straight back into the air on touchdown.
+func buffered_jump_ready() -> bool:
+	return _jump_buffer > 0.0 and _coyote > 0.0 and not _jet_since_press
 
 
 ## Short camera punch when the rifle fires; it settles by itself.
