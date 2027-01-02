@@ -1186,6 +1186,75 @@ func _run() -> void:
 	check(not main2.player.in_ship, "and the pilot is on his feet, not strapped into a parked ship")
 	check(main2.player.visual.visible, "his suit is visible again after the reload")
 
+	# ---- long session: nothing grows without a bound ---------------------
+	# A player who keeps playing must not slowly fill the game up. Two things
+	# make a naive count lie: the world is alive on its own (creatures walk in
+	# until the population is full, ground streams in around him), and this test
+	# file has older copies of the game still running in the tree from earlier
+	# sections. So the population is allowed to settle, and what is counted is
+	# the game he is actually playing - the subtree of this instance.
+	main2.player.global_position = main2.ship.global_position + Vector3(3.0, 1.2, 3.0)
+	var held: Vector3 = main2.player.global_position
+	for i in 400:
+		main2.player.global_position = held
+		main2.player.velocity = Vector3.ZERO
+		await _phys(1)
+	var nodes0: int = main2.find_children("*", "", true, false).size()
+	var chunks0: int = main2.world.chunks.size()
+	var beasts0: int = main2.creatures.creatures.size()
+	for i in 900:
+		main2.player.global_position = held
+		main2.player.velocity = Vector3.ZERO
+		if i % 30 == 0:
+			main2._toggle("inv")
+		if i % 90 == 0:
+			main2._toggle("craft")
+		if i % 45 == 0:
+			main2.hud.toast("soak %d" % i)
+		await _phys(1)
+	var nodes1: int = main2.find_children("*", "", true, false).size()
+	check(nodes1 - nodes0 < 40, "900 frames of play in one place do not pile up nodes",
+		"%d -> %d" % [nodes0, nodes1])
+	check(absi(main2.world.chunks.size() - chunks0) <= 2, "the streamed ground stays the same size",
+		"%d -> %d chunks" % [chunks0, main2.world.chunks.size()])
+	check(main2.creatures.creatures.size() <= maxi(beasts0, 12), "the creature population stays capped",
+		"%d -> %d" % [beasts0, main2.creatures.creatures.size()])
+
+	# ---- ten worlds in a row ---------------------------------------------
+	# flying on is the other thing a long session does, and every world is a
+	# rebuild of the terrain, the creatures and the sound bed
+	var travel_mem: Array[float] = []
+	var travel_chunks: Array[int] = []
+	for k in 10:
+		main2.travel(k + 1)
+		for i in 30:
+			await _phys(1)
+		travel_mem.append(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
+		travel_chunks.append(main2.world.chunks.size())
+	var early := (travel_mem[0] + travel_mem[1] + travel_mem[2]) / 3.0
+	var late := (travel_mem[7] + travel_mem[8] + travel_mem[9]) / 3.0
+	check(late - early < 8.0, "ten worlds in a row stay in the same memory band",
+		"%.1f MB early, %.1f MB late" % [early, late])
+	check(travel_chunks.max() - travel_chunks.min() <= 25,
+		"and no world streams far more ground than the others", str(travel_chunks))
+
+	var size0 := 0
+	for i in 12:
+		main2.saves.save_game(main2)
+	var fsize := FileAccess.open(SaveSystem.SAVE_PATH, FileAccess.READ)
+	if fsize != null:
+		size0 = fsize.get_length()
+		fsize.close()
+	for i in 12:
+		main2.saves.save_game(main2)
+	var fsize2 := FileAccess.open(SaveSystem.SAVE_PATH, FileAccess.READ)
+	var size1 := 0
+	if fsize2 != null:
+		size1 = fsize2.get_length()
+		fsize2.close()
+	check(abs(size1 - size0) < 64, "twenty-four autosaves in a row write the same size of save",
+		"%d -> %d bytes" % [size0, size1])
+
 	print("=== %d checks, %d failures ===" % [checks, failures])
 	if failures > 0:
 		print("RESULT: FAIL")
