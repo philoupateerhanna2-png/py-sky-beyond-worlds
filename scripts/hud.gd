@@ -205,7 +205,7 @@ func _build_vitals() -> void:
 	var rows := [
 		["health", "HEALTH", Color(0.88, 0.25, 0.28)],
 		["shield", "SHIELD", Color(0.35, 0.85, 1.0)],
-		["oxygen", "O2 RESERVE", Color(0.4, 0.6, 1.0)],
+		["oxygen", "OXYGEN", Color(0.4, 0.6, 1.0)],
 		["fuel", "JETPACK", Color(0.98, 0.82, 0.3)],
 	]
 	var icons := {"health": "heart", "shield": "shield", "oxygen": "oxygen", "fuel": "fuel"}
@@ -474,13 +474,26 @@ func _build_weapon() -> void:
 func _build_tutorial() -> void:
 	# The guide card is gone. A moment is one line that shows up when it
 	# matters and leaves when he has done the thing. No counter, no box.
-	cue_key = _label("", 13, Color(0.98, 0.82, 0.4))
-	cue_key.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 0.85))
-	cue_key.add_theme_constant_override("outline_size", 4)
-	cue_key.position = Vector2(0, 486)
-	cue_key.size = Vector2(1280, 18)
+	cue_key = _label("", 15, Color(1.0, 0.86, 0.45))
+	cue_key.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 0.9))
+	cue_key.add_theme_constant_override("outline_size", 5)
+	cue_key.position = Vector2(0, 482)
+	cue_key.size = Vector2(1280, 22)
 	cue_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cue_key.visible = false
+	# the key sits on its own plate too: it was the smallest thing on screen and
+	# it landed on the suit, so the one word he has to read was the hardest one
+	var key_bg := StyleBoxFlat.new()
+	key_bg.bg_color = Color(0.02, 0.04, 0.06, 0.55)
+	key_bg.content_margin_left = 8.0
+	key_bg.content_margin_right = 8.0
+	key_bg.content_margin_top = 1.0
+	key_bg.content_margin_bottom = 2.0
+	key_bg.corner_radius_top_left = 4
+	key_bg.corner_radius_top_right = 4
+	key_bg.corner_radius_bottom_left = 4
+	key_bg.corner_radius_bottom_right = 4
+	cue_key.add_theme_stylebox_override("normal", key_bg)
 	root.add_child(cue_key)
 	cue_text = _label("", 19, Color(1, 0.97, 0.92))
 	# a soft dark edge keeps the line readable over grass, sky or hull
@@ -516,6 +529,12 @@ func show_tutorial(_index: int, _title: String, key: String, body: String, _tota
 	if cue_text == null:
 		return
 	cue_key.text = key
+	# the plate hugs the key instead of spanning the screen
+	var kf := cue_key.get_theme_font("font")
+	var kfs := cue_key.get_theme_font_size("font_size")
+	var kw := kf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x + 18.0
+	cue_key.size = Vector2(kw, 22.0)
+	cue_key.position.x = (1280.0 - kw) * 0.5
 	cue_text.text = body
 	# the plate behind the line hugs the words instead of spanning the screen,
 	# so it reads as a label and not as a black band across the world
@@ -931,7 +950,7 @@ func _build_panels() -> void:
 		["M", "orbital chart"], ["P", "graphics"], ["H", "this screen"],
 		["BACKSPACE", "end the teaching"], ["F5 / F9", "save, load"], ["ESC", "menu"],
 		["WHAT THE SUIT DOES", ""],
-		["O2 RESERVE", "about 8 minutes, refilled beside the ship"],
+		["OXYGEN", "about 8 minutes, refilled beside the ship"],
 		["IN VACUUM", "sound reaches him through the hull"],
 		["ORBIT VIEW", "not to scale, the globe is drawn to fit"],
 	]
